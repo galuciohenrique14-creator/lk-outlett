@@ -83,17 +83,26 @@ async function databaseCall(env, local, action, args) {
 
   const project = env.SUPABASE_URL || env.VITE_SUPABASE_URL
   const key = env.SUPABASE_SECRET_KEY
-  if (!project || !key || (!key.startsWith('sb_secret_') && keyRole(key) !== 'service_role')) {
+  const edgeToken = env.LK_STORE_EDGE_TOKEN
+  const direct = key && (key.startsWith('sb_secret_') || keyRole(key) === 'service_role')
+  if (!project || (!direct && !edgeToken)) {
     throw new StoreError('A loja está temporariamente indisponível.', 503)
   }
   const target = new URL(project)
   if (target.protocol !== 'https:' || target.username || target.password || target.search || target.hash) {
     throw new StoreError('A loja está temporariamente indisponível.', 503)
   }
-  const headers = { apikey: key, 'Content-Type': 'application/json' }
-  if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key
-  const response = await fetch(new URL('/rest/v1/rpc/' + action, target), {
-    method: 'POST', body: JSON.stringify(args), headers, signal: AbortSignal.timeout(12_000), redirect: 'error',
+  const headers = { 'Content-Type': 'application/json' }
+  if (direct) {
+    headers.apikey = key
+    if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key
+  } else {
+    headers.Authorization = 'Bearer ' + edgeToken
+  }
+  const path = direct ? '/rest/v1/rpc/' + action : '/functions/v1/lk-store'
+  const payload = direct ? args : { action, args }
+  const response = await fetch(new URL(path, target), {
+    method: 'POST', body: JSON.stringify(payload), headers, signal: AbortSignal.timeout(12_000), redirect: 'error',
   })
   const data = await response.json()
   if (!response.ok) {

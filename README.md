@@ -43,6 +43,7 @@ Depois de configurar o Supabase, envie o código a um repositório GitHub e impo
 | `VITE_SUPABASE_URL` | URL do projeto Supabase |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave publicável do projeto Supabase |
 | `SUPABASE_SECRET_KEY` | Chave secreta do servidor. Configure apenas na Vercel ou em `.env.local`. |
+| `LK_STORE_EDGE_TOKEN` | Credencial alternativa do servidor para usar a Edge Function `lk-store`. Use apenas se a função estiver configurada. |
 | `STORE_WHATSAPP` | Número comercial da loja com 55 e DDD, apenas dígitos |
 
 O checkout registra a forma de pagamento escolhida. Quando o WhatsApp comercial está ativo, o site abre a conversa após salvar o pedido. O cliente envia a mensagem pronta com o código, os produtos, as quantidades, os tamanhos, o total dos produtos e a forma de pagamento. Os dados de entrega ficam no painel protegido. O acerto do pagamento e do frete acontece com a loja.
