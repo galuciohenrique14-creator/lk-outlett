@@ -17,6 +17,8 @@ export type Customer = { name: string; phone: string; street: string; number: st
 export type QuoteLine = Line & { name: string; price: number; photo: string | null }
 export type Quote = { items: QuoteLine[]; subtotal: number; discount: number; total: number }
 export type Receipt = Quote & { id: string; demo: boolean; phone: string; payment?: string }
+export type Delivery = Omit<Customer, 'phone'>
+export type CheckoutReceipt = Receipt & { delivery?: Delivery }
 export type Order = Quote & { id: string; created_at: string; status: string; customer: Customer; payment: string; coupon: string | null }
 export type Coupon = { code: string; discount_percent: number; active: boolean; expires_at: string | null }
 
@@ -36,13 +38,21 @@ export const productSizes = (product: Pick<Product, 'kind' | 'sizes' | 'clothing
 export const clothingSizePattern = /^[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])?$/
 export const sizeText = (size: ProductSize) => size === 'UNICO' ? 'Único' : String(size)
 export const describeSize = (size: ProductSize) => (typeof size === 'string' ? 'Tamanho ' : 'Numeração ') + sizeText(size)
-export const storePhoneLink = (receipt: Receipt) => {
+export const storePhoneLink = (receipt: Receipt, origin: string, delivery?: Delivery) => {
   if (!/^55\d{10,11}$/.test(receipt.phone)) return ''
-  const items = receipt.items.map(item => item.quantity + '× ' + item.name + ' · ' + describeSize(item.size))
-  const summary = ['Total dos produtos: ' + brl(receipt.total)]
-  if (receipt.payment) summary.unshift('Forma de pagamento: ' + receipt.payment)
-  const message = ['Olá! Quero confirmar o pedido ' + orderNumber(receipt.id) + '.', '', ...items, '', ...summary].join('\n')
-  return 'https://wa.me/' + receipt.phone + '?text=' + encodeURIComponent(message)
+  const items = receipt.items.flatMap(item => [
+    item.quantity + '× ' + item.name + ' · ' + describeSize(item.size),
+    new URL('/produto/' + encodeURIComponent(item.id), origin).href,
+  ])
+  const message = ['Olá! Quero confirmar o pedido ' + orderNumber(receipt.id) + '.', '', ...items, '']
+  if (delivery) {
+    const cep = delivery.cep ? 'CEP ' + delivery.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2') : ''
+    const address = [[delivery.street, delivery.number].filter(Boolean).join(', '), delivery.district, delivery.city, cep, delivery.complement]
+    message.push('Cliente: ' + delivery.name, 'Endereço: ' + address.filter(Boolean).join(' · '))
+  }
+  if (receipt.payment) message.push('Forma de pagamento: ' + receipt.payment)
+  message.push('Total dos produtos: ' + brl(receipt.total))
+  return 'https://wa.me/' + receipt.phone + '?text=' + encodeURIComponent(message.join('\n'))
 }
 
 export async function storeRequest<T>(body: object): Promise<T> {

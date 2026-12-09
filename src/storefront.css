@@ -227,6 +227,11 @@ body { color: var(--ink); background: var(--paper); }
 .admin-product-controls, .admin-product-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .admin-product-filters { min-width: 0; }
 .admin-product-filters > label { min-width: 0; }
+.admin-product-actions { display: flex; gap: 12px; align-items: center; }
+.admin-product-actions button { display: inline-flex; gap: 5px; align-items: center; }
+.admin-product-actions button:last-child { color: var(--danger, #9f2430); }
+.button.danger { background: #a52733; border-color: #a52733; color: white; }
+.button.danger:hover { background: #83202a; }
 .admin-overview-card { position: relative; border-radius: 12px; min-height: 130px; gap: 5px; overflow: hidden; }
 .admin-overview-card:hover { border-color: var(--accent); background: var(--accent-tint); }
 .admin-overview-card:nth-child(4), .admin-overview-card:nth-child(5) { background: var(--accent-tint); }

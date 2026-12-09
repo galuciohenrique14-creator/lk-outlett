@@ -46,7 +46,7 @@ Depois de configurar o Supabase, envie o código a um repositório GitHub e impo
 | `LK_STORE_EDGE_TOKEN` | Credencial alternativa do servidor para usar a Edge Function `lk-store`. Use apenas se a função estiver configurada. |
 | `STORE_WHATSAPP` | Número comercial da loja com 55 e DDD, apenas dígitos |
 
-O checkout registra a forma de pagamento escolhida. Quando o WhatsApp comercial está ativo, o site abre a conversa após salvar o pedido. O cliente envia a mensagem pronta com o código, os produtos, as quantidades, os tamanhos, o total dos produtos e a forma de pagamento. Os dados de entrega ficam no painel protegido. O acerto do pagamento e do frete acontece com a loja.
+O checkout registra a forma de pagamento escolhida. Quando o WhatsApp comercial está ativo, o site abre a conversa após salvar o pedido. A mensagem pronta inclui nome, endereço de entrega, pagamento, total, itens, tamanhos, quantidades e links dos produtos. O pedido fica disponível no painel protegido. O cliente envia a mensagem para combinar pagamento e frete com a loja.
 
 [Políticas de acesso do Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Configuração de projetos na Vercel](https://vercel.com/docs/project-configuration)
 
@@ -66,7 +66,7 @@ O Vite integra Tailwind e TypeScript e resolve o alias `@/` para `src/`. A confi
 
 - **Visão geral** mostra produtos publicados, cupons ativos e pedidos com confirmação pendente.
 - **Produtos → Novo produto** permite escolher **Roupas** ou **Calçados**. Para roupas, informe uma categoria, como Camisetas ou Calças, e tamanhos separados por vírgula, como `P, M, G, GG`, `36, 38, 40` ou `Único`. Para calçados, informe a numeração e as modalidades que se aplicam.
-- Cadastre nome, descrição, marca, preço, estoque e fotos. A primeira foto da galeria aparece no catálogo. Marque **Publicado** para exibir o item na vitrine. Use o filtro **Departamento** para encontrar os produtos no painel.
+- Cadastre nome, descrição, marca, preço, estoque e fotos. A primeira foto da galeria aparece no catálogo. Use **Publicar produto** para colocar o item no ar ou desmarque **Publicado** para guardar um rascunho. **Excluir** remove o produto da vitrine e da lista administrativa e mantém os pedidos no histórico.
 - **Vitrine** edita tema inicial, identidade, capa, navegação, rodapé, destaques, marcas do catálogo e Instagram.
 - **Compras** edita sacola, avisos de entrega, formas de pagamento, WhatsApp comercial e a aceitação de novos pedidos. A pausa é conferida no banco antes de registrar um pedido.
 - **Pedidos** mostra itens, pagamento, dados de entrega e status.

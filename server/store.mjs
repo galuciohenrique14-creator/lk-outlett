@@ -56,7 +56,7 @@ function cleanItems(items) {
 function cleanCustomer(customer) {
   const values = {}
   for (const [key, limit] of Object.entries(fields)) {
-    const raw = typeof customer?.[key] === 'string' ? customer[key].trim() : ''
+    const raw = typeof customer?.[key] === 'string' ? customer[key].replace(/[\r\n\t]+/g, ' ').trim() : ''
     const value = key === 'phone' || key === 'cep' ? raw.replace(/\D/g, '') : raw
     const optional = key === 'cep' || key === 'complement'
     if ((!optional && !value) || value.length > limit) throw new StoreError('Confira os dados de entrega.')
@@ -120,7 +120,7 @@ const contactSQL = 'select whatsapp from lk_shop_contact where id = 1'
 async function demoAdmin(local, body) {
   switch (body.action) {
     case 'demo-admin-data': return {
-      products: await local.query('select * from lk_products order by position,id'),
+        products: await local.query('select * from lk_products where archived_at is null order by position,id'),
       coupons: await local.query('select * from lk_coupons order by code'),
       orders: await local.query('select id,created_at,status,customer,payment,items,coupon,subtotal,discount,total from lk_orders order by created_at desc limit 100'),
     }
@@ -140,8 +140,14 @@ async function demoAdmin(local, body) {
       const values = fields.map(field => body.product[field] ?? null)
       const params = fields.map((_, index) => '$' + (index + 1))
       const assignments = fields.slice(1).map(field => field + '=excluded.' + field)
-      await local.query('insert into lk_products ('+fields.join(',')+') values ('+params.join(',')+') on conflict(id) do update set '+assignments.join(','), values)
+      const saved = await local.query('insert into lk_products ('+fields.join(',')+') values ('+params.join(',')+') on conflict(id) do update set '+assignments.join(',')+' where lk_products.archived_at is null returning id', values)
+      if (!saved.length) throw new StoreError('Este produto já foi excluído.', 409)
       return { ok: true }
+    }
+    case 'demo-admin-archive-product': {
+      if (typeof body.id !== 'string' || !productId.test(body.id)) throw new StoreError('Produto inválido.')
+      const [result] = await local.query('select public.lk_archive_product($1) as removed', [body.id])
+      return { removed: result.removed }
     }
     case 'demo-admin-coupon':
       await local.query('insert into lk_coupons(code,discount_percent,active,expires_at) values ($1,$2,$3,$4) on conflict(code) do update set discount_percent=excluded.discount_percent,active=excluded.active,expires_at=excluded.expires_at',
@@ -233,7 +239,8 @@ export async function handleStore(req, res, env, local, localAdmin) {
     }
 
     const receipt = await databaseCall(env, local, 'lk_checkout', {
-      p_request_id: body.requestId, p_items, p_coupon, p_customer: cleanCustomer(body.customer), p_payment: body.payment,
+      p_request_id: body.requestId, p_items, p_coupon,
+      p_customer: { ...cleanCustomer(body.customer), include_delivery: true }, p_payment: body.payment,
     })
     const { whatsapp_enabled, whatsapp_number, ...order } = receipt
     const phone = whatsapp_number ?? env.STORE_WHATSAPP ?? ''

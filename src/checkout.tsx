@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Banknote, Check, CreditCard, MessageCircle, QrCode } from 'lucide-react'
 import { Link } from 'react-router'
-import type { Customer, Line, ProductSize, StoreProduct, Quote, Receipt } from './store'
+import type { CheckoutReceipt, Customer, Line, ProductSize, StoreProduct, Quote, Receipt } from './store'
 import { brl, catalogLink, demoEnabled, orderNumber, productSizes, storePhoneLink, storeRequest } from './store'
 import { CartRows } from './product'
 import { useShop } from './shop'
@@ -35,7 +35,7 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
   const subtotal = currentQuote?.value.subtotal ?? lines.reduce((sum, line) => sum + (products.find(p => p.id === line.id)?.price ?? 0) * line.quantity, 0)
   const discount = currentQuote?.value.discount ?? 0
   const available = lines.every(line => products.some(p => p.id === line.id && p.in_stock && productSizes(p).includes(line.size)))
-  const receiptLink = receipt && whatsappReady ? storePhoneLink(receipt) : ''
+  const receiptLink = receipt && whatsappReady ? redirect || storePhoneLink(receipt, window.location.origin) : ''
 
   useEffect(() => {
     if (!redirect) return
@@ -66,12 +66,13 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
     const signature = JSON.stringify([lines, currentQuote?.code, customer, payment])
     if (attempt.current?.signature !== signature) attempt.current = { signature, id: crypto.randomUUID() }
     try {
-      const saved = await storeRequest<Receipt>({
+      const saved = await storeRequest<CheckoutReceipt>({
         action: 'checkout', items: lines, coupon: currentQuote?.code, customer, payment, requestId: attempt.current.id,
       })
-      setReceipt(saved)
+      const { delivery, ...summary } = saved
+      setReceipt(summary)
       clear()
-      setRedirect(storePhoneLink(saved))
+      setRedirect(storePhoneLink(summary, window.location.origin, delivery))
       window.scrollTo(0, 0)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
@@ -124,7 +125,7 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
             {whatsappReady && !busy && <MessageCircle size={18} aria-hidden="true"/>}
             {busy ? 'Registrando...' : whatsappReady ? 'Finalizar no WhatsApp' : demoEnabled ? 'Registrar pedido de teste' : 'Registrar pedido'}
           </button>
-          {whatsappReady && <p className="summary-note">O WhatsApp abre com o resumo. Envie a mensagem para confirmar.</p>}
+          {whatsappReady && <p className="summary-note">Seu nome, endereço, forma de pagamento e os links dos produtos vão na mensagem pronta para a loja.</p>}
         </section>
       </aside>
     </form>}

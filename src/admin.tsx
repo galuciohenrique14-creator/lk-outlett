@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { LockKeyhole, Plus, Upload } from 'lucide-react'
+import { LockKeyhole, Plus, Trash2, Upload } from 'lucide-react'
 import { Link } from 'react-router'
 import { AdminSettings } from './admin-settings'
 import { uploadStoreImage, validMedia } from './admin-media'
@@ -20,13 +20,13 @@ const standardShoeSizes = [36,37,38,39,40,41,42,43]
 const blankProduct = (kind: ProductKind): Product => ({
   id: 'lk-' + crypto.randomUUID().slice(0, 12), kind, name: '', description: '',
   category: '', brand_id: null, modalities: [], images: [], sizes: kind === 'footwear' ? standardShoeSizes : [],
-  clothing_sizes: [], stock: 0, price: null, old_price: null, active: false, featured: false, position: 1000, tags: [],
+  clothing_sizes: [], stock: 0, price: null, old_price: null, active: true, featured: false, position: 1000, tags: [],
 })
 
 async function getAdminData() {
   if (!supabase) return storeRequest<AdminData>({ action: 'demo-admin-data' })
   const [products, coupons, orders] = await Promise.all([
-    supabase.from('lk_products').select('*').order('position').order('id'),
+    supabase.from('lk_products').select('*').is('archived_at', null).order('position').order('id'),
     supabase.from('lk_coupons').select('*').order('code'),
     supabase.from('lk_orders').select('id,created_at,status,customer,payment,items,coupon,subtotal,discount,total').order('created_at', { ascending: false }).limit(100),
   ])
@@ -45,6 +45,7 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState<ProductKind | ''>('')
   const [product, setProduct] = useState<Product>()
+  const [productToRemove, setProductToRemove] = useState<Product>()
   const [order, setOrder] = useState<Order>()
   const [coupon, setCoupon] = useState<Coupon>()
   const [passwordEditor, setPasswordEditor] = useState(false)
@@ -91,10 +92,11 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
     setNotice('')
     try {
       await operation()
-      setData(await getAdminData())
       refreshCatalog()
       close()
       setNotice(message)
+      try { setData(await getAdminData()) }
+      catch { setNotice(message + ' Reabra o painel para recarregar a lista.') }
     } catch (reason) { setNotice((reason as Error).message) }
     finally { setBusy(false) }
   }
@@ -130,6 +132,16 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
     setShop(undefined)
   }
   const closeEditor = () => { setNotice(''); setProduct(undefined); setCoupon(undefined); setOrder(undefined) }
+  const closeRemoval = () => { setProductToRemove(undefined); setNotice('') }
+
+  async function removeProduct(productId: string) {
+    if (!supabase) {
+      await storeRequest({ action: 'demo-admin-archive-product', id: productId })
+      return
+    }
+    const result = await supabase.rpc('lk_archive_product', { p_id: productId })
+    if (result.error) throw new Error('Não foi possível excluir. Verifique sua sessão e tente novamente.')
+  }
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || passwordBusy) return
@@ -177,7 +189,7 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
       </form>
     </Modal>}
     <div className="pills" aria-label="Seções do painel">{areas.map(area => <button key={area} aria-pressed={tab === area} onClick={() => { setTab(area); setNotice('') }}>{area}</button>)}</div>
-    {notice && !product && !order && !coupon && <p role="status" className="inline-note">{notice}</p>}
+    {notice && !product && !order && !coupon && !productToRemove && <p role="status" className="inline-note">{notice}</p>}
     {tab === 'Vitrine' || tab === 'Compras' ? (
       shop && data ? <AdminSettings key={tab + ':' + shop.revision} config={shop} products={data.products}
         area={tab} busy={busy} save={draft => save(async () => {
@@ -198,7 +210,10 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
           <button className="button primary" onClick={() => setProduct(blankProduct(department || 'footwear'))}><Plus size={17}/> Novo produto</button>
         </div>
         {listedProducts.length ? <div className="admin-scroll"><table><thead><tr><th>Produto</th><th>Departamento</th><th>Preço</th><th>Estoque</th><th>Ordem</th><th>Status</th><th>Ação</th></tr></thead><tbody>
-          {listedProducts.map(p => <tr key={p.id}><td><span className="table-product"><ProductImage path={p.images[0]} name=""/>{p.name}</span></td><td>{departmentLabel(p.kind)} · {p.category}</td><td>{p.price === null ? 'A definir' : brl(p.price)}</td><td>{p.stock}</td><td>{p.active ? 'Publicado' : 'Rascunho'}{p.featured && ' · Destaque'}</td><td><button className="text-button" onClick={() => setProduct(p)}>Editar</button></td></tr>)}
+          {listedProducts.map(p => <tr key={p.id}><td><span className="table-product"><ProductImage path={p.images[0]} name=""/>{p.name}</span></td><td>{departmentLabel(p.kind)} · {p.category}</td><td>{p.price === null ? 'A definir' : brl(p.price)}</td><td>{p.stock}</td><td>{p.active ? 'Publicado' : 'Rascunho'}{p.featured && ' · Destaque'}</td><td><div className="admin-product-actions">
+            <button className="text-button" onClick={() => setProduct(p)}>Editar</button>
+            <button className="text-button" aria-label={'Excluir ' + p.name} onClick={() => { setNotice(''); setProductToRemove(p) }}><Trash2 size={15} aria-hidden="true"/> Excluir</button>
+          </div></td></tr>)}
         </tbody></table></div> : <p role="status">Nenhum produto encontrado.</p>}
       </section> : tab === 'Pedidos' ? <section className="panel admin-panel">
         <h2>Pedidos recentes</h2>
@@ -213,9 +228,25 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
       </section>}
     {product && <Modal title={product.name || 'Novo produto'} close={closeEditor}><ProductEdit product={product} brands={shop?.settings.storefrontBrands ?? shopDefaults.storefrontBrands} busy={busy} notice={notice} submit={(item) => save(async () => {
       if (!supabase) return storeRequest({ action: 'demo-admin-product', product: item })
-      const { error } = await supabase.from('lk_products').upsert(item)
+      const products = supabase.from('lk_products')
+      const query = product.name ? products.update(item).eq('id', item.id).is('archived_at', null) : products.insert(item)
+      const { data: saved, error } = await query.select('id').maybeSingle()
+      if (error?.code === '23514') throw new Error('Confira o preço, o estoque e os tamanhos informados.')
       if (error) throw new Error(error.message)
-    }, closeEditor, 'Produto salvo.')}/></Modal>}
+      if (!saved) throw new Error('O produto saiu da lista. Reabra o painel para atualizá-la.')
+    }, closeEditor, item.active ? 'Produto publicado na vitrine.' : 'Rascunho salvo.')}/></Modal>}
+    {productToRemove && <Modal title="Excluir produto" close={closeRemoval}>
+      <div className="order-detail">
+        <p><strong>{productToRemove.name}</strong> será removido do catálogo e da lista de produtos. Os pedidos existentes ficam disponíveis no histórico.</p>
+        {notice && <p className="error" role="alert">{notice}</p>}
+        <div className="detail-actions">
+          <button type="button" className="button secondary" disabled={busy} onClick={closeRemoval}>Cancelar</button>
+          <button type="button" className="button danger" disabled={busy} onClick={() => save(
+            () => removeProduct(productToRemove.id), closeRemoval, 'Produto excluído do catálogo.'
+          )}>{busy ? 'Excluindo...' : 'Excluir produto'}</button>
+        </div>
+      </div>
+    </Modal>}
     {coupon && <Modal title={coupon.code ? 'Editar cupom' : 'Novo cupom'} close={closeEditor}><CouponEdit coupon={coupon} busy={busy} notice={notice} submit={item => save(async () => {
       if (!supabase) return storeRequest({ action: 'demo-admin-coupon', coupon: item })
       const { error } = await supabase.from('lk_coupons').upsert(item)
@@ -258,6 +289,26 @@ function AdminOverview({ data, shop, select }: { data: AdminData; shop?: ShopCon
     </div>
   </section>
 }
+function readPrice(text: string) {
+  const value = text.replace(/^R\$\s*/i, '').trim()
+  if (!value) return null
+  const brazilian = /^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,2}$|^\d{1,3}(?:\.\d{3})+$/.test(value)
+  const normalized = brazilian ? value.replaceAll('.', '').replace(',', '.') : value
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return NaN
+  const cents = Math.round(Number(normalized) * 100)
+  return cents >= 1 && cents <= 10_000_000 ? cents : NaN
+}
+
+const shownPrice = (cents: number | null) => cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',')
+
+function readClothingSizes(value: string) {
+  const sizes = normalize(value.trim()).toUpperCase()
+  const words = sizes.split(/\s+/)
+  const separated = words.every(size => /^(?:P{1,3}|M|G{1,3}|[X2-9]L|XG|G[1-9]|\d{1,3})$/.test(size))
+    ? words : sizes.split(/[,/;\n]+/)
+  return [...new Set(separated.map(size => size.trim().replace(/\s+/g, ' ')).filter(Boolean))]
+}
+
 function ProductEdit({ product, brands, submit, busy, notice }: { product: Product; brands: StorefrontBrand[]; submit: (p: Product) => void; busy: boolean; notice: string }) {
   const [kind, setKind] = useState<ProductKind>(product.kind ?? 'footwear')
   const clothing = kind === 'clothing'
@@ -266,6 +317,7 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
   const [category, setCategory] = useState(product.category)
   const [modalities, setModalities] = useState(product.modalities)
   const [images, setImages] = useState(product.images.join('\n'))
+  const [published, setPublished] = useState(product.active)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   async function upload(file: File) {
@@ -291,16 +343,17 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     const form = new FormData(e.currentTarget)
     const value = (key: string) => String(form.get(key) ?? '').trim()
     const sizes = clothing ? [] : [...new Set(shoeSizes.trim().split(/[ ,]+/).map(Number))]
-    const clothing_sizes = clothing ? [...new Set(clothingSizes.split(',').map(size => normalize(size.trim()).toUpperCase().replace(/\s+/g, ' ')).filter(Boolean))] : []
-    const price = value('price') ? Math.round(Number(value('price')) * 100) : null
+    const clothing_sizes = clothing ? readClothingSizes(clothingSizes) : []
+    const price = readPrice(value('price'))
     const active = form.has('active')
-    const old = value('old_price') ? Math.round(Number(value('old_price')) * 100) : null
+    const old = readPrice(value('old_price'))
     const photos = gallery
     if (clothing && (!clothing_sizes.length || clothing_sizes.length > 20 || clothing_sizes.some(size => !clothingSizePattern.test(size)))) {
       setError('Informe até 20 tamanhos separados por vírgula, como P, M, GG, 42 ou Único.'); return
     }
     if (!clothing && (!sizes.length || sizes.some(n => !Number.isInteger(n) || n < 33 || n > 48))) { setError('Informe numerações de 33 a 48 separadas por vírgula.'); return }
     if (!value('category') || value('name').length < 2) { setError('Preencha o nome e a categoria.'); return }
+    if (Number.isNaN(price) || Number.isNaN(old)) { setError('Informe um preço entre R$ 0,01 e R$ 100.000,00. Exemplo 89,90.'); return }
     if (active && price === null) { setError('Informe o preço de venda para publicar o produto.'); return }
     if (old !== null && (price === null || old <= price)) { setError('Informe o preço de venda e um preço anterior maior.'); return }
     if (photos.some(path => !validMedia(path))) { setError('Use arquivos de imagem ou links HTTPS.'); return }
@@ -323,8 +376,8 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
       {product.brand_id && !brands.some(brand => brand.id === product.brand_id) && <option value={product.brand_id}>Marca removida da vitrine</option>}
       {brands.map(brand => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
     </select></label>
-    <label>Preço (R$)<input name="price" type="number" min=".01" max="100000" step=".01" defaultValue={product.price === null ? '' : product.price / 100} placeholder="Obrigatório para publicar"/></label>
-    <label>Preço anterior (R$)<input name="old_price" type="number" min=".01" max="100000" step=".01" defaultValue={product.old_price ? product.old_price / 100 : ''}/></label>
+    <label>Preço (R$)<input name="price" inputMode="decimal" maxLength={18} defaultValue={shownPrice(product.price)} placeholder="89,90" required={published}/></label>
+    <label>Preço anterior (R$)<input name="old_price" inputMode="decimal" maxLength={18} defaultValue={shownPrice(product.old_price)}/></label>
     <label>Estoque<input name="stock" type="number" min="0" max="100000" defaultValue={product.stock} required/></label>
     <label>Ordem na vitrine<input name="position" type="number" min="0" max="100000" defaultValue={product.position} required/></label>
     {clothing ? <label>Tamanhos (separados por vírgula)<input name="clothing_sizes" value={clothingSizes}
@@ -333,7 +386,7 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     <label className="wide">Descrição<textarea name="description" defaultValue={product.description} rows={2} maxLength={1800}/></label>
     <label className="wide">Tags<input name="tags" defaultValue={product.tags.join(', ')} placeholder={clothing ? 'algodão, branca' : 'futsal, branca'} maxLength={220}/></label>
     <label className="wide">Fotos (uma URL por linha)<textarea value={images} onChange={e => setImages(e.target.value)} rows={2}/></label>
-    <label className="upload wide"><Upload size={17}/>{uploading ? 'Carregando...' : 'Adicionar arquivo de imagem'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e => { const file=e.target.files?.[0]; if (file) void upload(file) }}/></label>
+    <label className="upload wide"><Upload size={17}/>{uploading ? 'Preparando foto...' : 'Adicionar arquivo de imagem'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" disabled={uploading} onChange={e => { const file=e.target.files?.[0]; e.target.value = ''; if (file) void upload(file) }}/></label>
     {gallery.length > 0 && <ol className="admin-product-photos wide" aria-label="Ordem das fotos do produto">
       {gallery.map((path, index) => <li key={path + ':' + index}>
         <ProductImage path={validMedia(path) ? path : undefined} name={'Foto ' + (index + 1)}/>
@@ -344,9 +397,9 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
       </li>)}
     </ol>}
     <div className="checks wide">{!clothing && ['Futsal','Society'].map(modality => <label key={modality}><input type="checkbox" checked={modalities.includes(modality)}
-      onChange={event => setModalities(current => event.target.checked ? [...current, modality] : current.filter(item => item !== modality))}/>{modality}</label>)}<label><input type="checkbox" name="active" defaultChecked={product.active}/>Publicado</label><label><input type="checkbox" name="featured" defaultChecked={product.featured}/>Destaque</label></div>
+      onChange={event => setModalities(current => event.target.checked ? [...current, modality] : current.filter(item => item !== modality))}/>{modality}</label>)}<label><input type="checkbox" name="active" checked={published} onChange={event => setPublished(event.target.checked)}/>Publicado</label><label><input type="checkbox" name="featured" defaultChecked={product.featured}/>Destaque</label></div>
     {(error || notice) && <p className="error wide" role="alert">{error || notice}</p>}
-    <button className="button primary wide" disabled={busy || uploading}>{busy ? 'Salvando...' : 'Salvar produto'}</button>
+    <button className="button primary wide" disabled={busy || uploading}>{busy ? 'Salvando...' : published ? 'Publicar produto' : 'Salvar rascunho'}</button>
   </form>
 }
 

@@ -6,7 +6,7 @@ import { Admin } from './admin'
 import { Campaign, Catalog, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
 import { Checkout } from './checkout'
 import { CartRows, ProductDetail } from './product'
-import { brl, catalogLink, departmentLink, departments, lineKey, productSizes } from './store'
+import { brl, catalogLink, departmentLink, departments, lineKey, productSizes, supabase } from './store'
 import { accents, brandName, instagramProfile, loadStore, shopDefaults, ShopProvider, useShop } from './shop'
 import type { Line, ProductSize, StoreProduct } from './store'
 import { Empty, Modal, usePersistent } from './ui'
@@ -183,6 +183,8 @@ function App() {
   const [cartOpen, setCartOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [quickId, setQuickId] = useState<string>()
+  const catalogRequest = useRef(0)
+  const localCatalogChannel = useRef<BroadcastChannel>(null)
   useStoreNavigation(loading)
   useScrollReveals(motion.enabled)
   usePointerEffects(motion.enabled, pointerLayers)
@@ -195,15 +197,55 @@ function App() {
   const subtotal = cart.reduce((sum, line) => sum + (products.find(p => p.id === line.id)?.price ?? 0) * line.quantity, 0)
 
   const refreshCatalog = useCallback(() => {
+    const attempt = ++catalogRequest.current
     loadStore().then(result => {
+      if (attempt !== catalogRequest.current) return
       setProducts(result.products)
       setShop(result.settings)
       setWhatsappReady(result.whatsappReady)
       setCatalogError(false)
-    }).catch(() => setCatalogError(true)).finally(() => setLoading(false))
+    }).catch(() => {
+      if (attempt === catalogRequest.current) setCatalogError(true)
+    }).finally(() => {
+      if (attempt === catalogRequest.current) setLoading(false)
+    })
   }, [])
 
-  useEffect(() => { refreshCatalog() }, [refreshCatalog])
+  const catalogChanged = useCallback(() => {
+    refreshCatalog()
+    localCatalogChannel.current?.postMessage('changed')
+  }, [refreshCatalog])
+
+  useEffect(() => {
+    refreshCatalog()
+    let timer: number | undefined
+    function refreshVisible() {
+      if (document.hidden || timer !== undefined) return
+      timer = window.setTimeout(() => {
+        timer = undefined
+        refreshCatalog()
+      }, 180)
+    }
+    const channel = supabase?.channel('lk-catalog-v1')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lk_catalog_revision' }, refreshVisible)
+      .subscribe(status => { if (status === 'SUBSCRIBED') refreshVisible() })
+    const local = !supabase && 'BroadcastChannel' in window ? new BroadcastChannel('lk-catalog-v1') : null
+    localCatalogChannel.current = local
+    local?.addEventListener('message', refreshVisible)
+    document.addEventListener('visibilitychange', refreshVisible)
+    window.addEventListener('focus', refreshVisible)
+    const fallback = window.setInterval(refreshVisible, 45_000)
+    return () => {
+      if (channel) void supabase?.removeChannel(channel)
+      local?.close()
+      localCatalogChannel.current = null
+      document.removeEventListener('visibilitychange', refreshVisible)
+      window.removeEventListener('focus', refreshVisible)
+      window.clearInterval(fallback)
+      window.clearTimeout(timer)
+      catalogRequest.current++
+    }
+  }, [refreshCatalog])
   useEffect(() => {
     document.title = [brandName(shop), shop.siteSubtitle.trim()].filter(Boolean).join(' · ')
     const accent = accents.find(option => option.value === shop.accent)?.value ?? shopDefaults.accent
@@ -263,8 +305,8 @@ function App() {
       <Route path="/produto/:id" element={<DetailRoute products={products} favorites={favorites} toggle={toggle} add={add} openCart={() => setCartOpen(true)} loading={loading}/>}/>
       <Route path="/lista" element={<WishList products={products} favorites={favorites} toggle={toggle}/>}/>
       <Route path="/carrinho" element={<Checkout products={products} lines={cart} update={update} changeSize={changeSize} clear={() => setCart([])} whatsappReady={whatsappReady}/>}/>
-      <Route path="/admin" element={<Admin refreshCatalog={refreshCatalog}/>}/>
-      <Route path="/admin/login" element={<Admin refreshCatalog={refreshCatalog}/>}/>
+      <Route path="/admin" element={<Admin refreshCatalog={catalogChanged}/>}/>
+      <Route path="/admin/login" element={<Admin refreshCatalog={catalogChanged}/>}/>
       <Route path="*" element={<main className="page-width inner-page"><Empty title="Página indisponível" detail="Volte à coleção para ver todos os produtos."/></main>}/>
     </Routes>
     {shop.showFooter && <Footer whatsappReady={whatsappReady}/>}
