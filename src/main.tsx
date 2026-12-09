@@ -77,8 +77,8 @@ function Header({ count, open, openSearch, motion, toggleMotion, dark, toggleThe
           </div>
         </details>
         <button type="button" className="nav-item motion-control" onClick={toggleMotion} aria-pressed={motion}
-          aria-label={motion ? 'Pausar efeitos' : 'Ativar efeitos'}>
-          <Sparkles size={15} aria-hidden="true"/> {motion ? 'Efeitos ativos' : 'Ativar efeitos'}
+          aria-label={motion ? 'Pausar animações' : 'Ativar animações'}>
+          <Sparkles size={15} aria-hidden="true"/> {motion ? 'Animações ativas' : 'Ativar animações'}
         </button>
         <button type="button" className="nav-item theme-toggle" onClick={toggleTheme} aria-pressed={dark}
           aria-label="Modo escuro" title={dark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}>

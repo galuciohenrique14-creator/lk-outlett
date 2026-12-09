@@ -47,6 +47,9 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
   const [product, setProduct] = useState<Product>()
   const [order, setOrder] = useState<Order>()
   const [coupon, setCoupon] = useState<Coupon>()
+  const [passwordEditor, setPasswordEditor] = useState(false)
+  const [passwordNotice, setPasswordNotice] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const allowed = session?.user.app_metadata.lk_admin === true || (demoEnabled && localOpen)
@@ -127,6 +130,28 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
     setShop(undefined)
   }
   const closeEditor = () => { setNotice(''); setProduct(undefined); setCoupon(undefined); setOrder(undefined) }
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || passwordBusy) return
+    const inputs = new FormData(event.currentTarget)
+    const password = String(inputs.get('newPassword') ?? '')
+    if (password.length < 12 || password !== inputs.get('confirmPassword')) {
+      setPasswordNotice('Use pelo menos 12 caracteres e repita a mesma senha.')
+      return
+    }
+    setPasswordBusy(true)
+    setPasswordNotice('')
+    try {
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) throw error
+      setPasswordEditor(false)
+      setNotice('Senha atualizada.')
+    } catch {
+      setPasswordNotice('Não foi possível alterar a senha. Entre novamente no painel e tente outra vez.')
+    } finally {
+      setPasswordBusy(false)
+    }
+  }
 
   if (!allowed) return <main className="page-width inner-page"><section className="panel login">
     <LockKeyhole size={28}/><h1>Painel da loja</h1>
@@ -140,7 +165,17 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
   </section></main>
 
   return <main className="page-width inner-page admin">
-    <div className="section-title"><h1>Painel da loja</h1><div className="admin-header-actions"><Link className="button secondary" to="/">Ver loja</Link><button className="button secondary" onClick={logout}>Sair</button></div></div>
+    <div className="section-title"><h1>Painel da loja</h1><div className="admin-header-actions"><Link className="button secondary" to="/">Ver loja</Link>
+      {supabase && <button className="button secondary" onClick={() => { setPasswordNotice(''); setPasswordEditor(true) }}>Alterar senha</button>}
+      <button className="button secondary" onClick={logout}>Sair</button></div></div>
+    {passwordEditor && <Modal title="Alterar senha" close={() => setPasswordEditor(false)}>
+      <form className="form-grid editor single" onSubmit={changePassword}>
+        <label>Nova senha<input name="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+        <label>Repita a nova senha<input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+        {passwordNotice && <p className="error" role="alert">{passwordNotice}</p>}
+        <button className="button primary full" disabled={passwordBusy}>{passwordBusy ? 'Salvando...' : 'Salvar nova senha'}</button>
+      </form>
+    </Modal>}
     <div className="pills" aria-label="Seções do painel">{areas.map(area => <button key={area} aria-pressed={tab === area} onClick={() => { setTab(area); setNotice('') }}>{area}</button>)}</div>
     {notice && !product && !order && !coupon && <p role="status" className="inline-note">{notice}</p>}
     {tab === 'Vitrine' || tab === 'Compras' ? (

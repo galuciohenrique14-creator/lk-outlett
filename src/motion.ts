@@ -15,19 +15,21 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
     )
 
     for (const { target, boundingClientRect, rootBounds } of visible) {
-      if (!(target instanceof HTMLElement) || !root.contains(target)) continue
+      if (!(target instanceof HTMLElement) || !root.contains(target) || target.closest('[inert]')) continue
+      // Initial anchor navigation can leave a tall section partly above the viewport.
+      // Animate the part that is entering and leave elements behind the header alone.
+      if (boundingClientRect.bottom <= (rootBounds?.top ?? 0)) continue
       observer.unobserve(target)
       seen.add(target)
 
-      // Leave content that is already partly above the viewport in its settled state.
-      if (boundingClientRect.top < (rootBounds?.top ?? 0) || target.matches(':focus-within')) continue
+      if (target.matches(':focus-within')) continue
       const group = target.closest(groupSelector)
       const index = group ? stagger.get(group) ?? 0 : 0
       if (group) stagger.set(group, index + 1)
       active.add(target)
       target.setAttribute(activeAttribute, String(Math.min(index, 3)))
     }
-  }, { rootMargin: '0px 0px 8px 0px' })
+  }, { rootMargin: '-12px 0px -18px 0px', threshold: 0.01 })
 
   function finish(element: HTMLElement) {
     if (active.delete(element)) element.removeAttribute(activeAttribute)
@@ -40,15 +42,25 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
   }
 
   function observe(element: HTMLElement) {
-    if (!seen.has(element)) observer.observe(element)
+    if (!seen.has(element) && !element.closest('[inert]')) observer.observe(element)
+  }
+
+  function unobserve(element: HTMLElement) {
+    observer.unobserve(element)
+    finish(element)
   }
 
   const mutations = new MutationObserver(records => {
     for (const record of records) {
+      if (record.type === 'attributes') {
+        findTargets(record.target, element => {
+          if (element.closest('[inert]')) unobserve(element)
+          else observe(element)
+        })
+        continue
+      }
       record.removedNodes.forEach(node => findTargets(node, element => {
-        if (root.contains(element)) return
-        observer.unobserve(element)
-        finish(element)
+        if (!root.contains(element)) unobserve(element)
       }))
       record.addedNodes.forEach(node => findTargets(node, observe))
     }
@@ -71,11 +83,12 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
   const onPointerInput = () => { pointerInput = true }
   const onKeyboardInput = () => { pointerInput = false }
   findTargets(root, observe)
-  mutations.observe(root, { childList: true, subtree: true })
+  mutations.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] })
   root.addEventListener('focusin', finishKeyboardFocus)
   root.addEventListener('pointerdown', onPointerInput, { capture: true, passive: true })
   root.addEventListener('keydown', onKeyboardInput, true)
   root.addEventListener('animationend', onAnimationEnd)
+  root.addEventListener('animationcancel', onAnimationEnd)
 
   return () => {
     observer.disconnect()
@@ -84,6 +97,7 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
     root.removeEventListener('pointerdown', onPointerInput, true)
     root.removeEventListener('keydown', onKeyboardInput, true)
     root.removeEventListener('animationend', onAnimationEnd)
+    root.removeEventListener('animationcancel', onAnimationEnd)
     active.forEach(finish)
   }
 }
@@ -109,7 +123,7 @@ export function useMotionPreference() {
 }
 
 export function useScrollReveals(enabled: boolean) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.getElementById('root')
     if (!enabled || !root || !('IntersectionObserver' in window)) return
     return watchReveals(root, new WeakSet<Element>())
