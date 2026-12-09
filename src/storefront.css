@@ -212,15 +212,44 @@ body { color: var(--ink); background: var(--paper); }
 .checkout-grid aside .panel { background: #edf3fc; }
 .checkout-grid .grand-total { border-color: var(--border); }
 .payment-picker { border: 0; padding: 0; margin: 18px 0; min-width: 0; }
-.payment-picker legend { font-weight: 750; margin-bottom: 7px; }
-.payment-options { display: grid; gap: 6px; }
-.payment-options label {
-  display: flex; align-items: center; gap: 9px; min-height: 43px; padding: 7px 10px;
-  background: #fff; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+.payment-picker legend { font-size: .97rem; font-weight: 800; margin-bottom: 10px; }
+.payment-options { display: grid; gap: 8px; }
+.payment-option {
+  position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr) 22px;
+  align-items: center; gap: 11px; min-height: 64px; padding: 10px 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--field-border, var(--border));
+  border-radius: 12px; cursor: pointer;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast);
 }
-.payment-options label:has(:checked) { background: var(--accent-tint); border-color: var(--accent); font-weight: 750; }
-.payment-options input { margin: 0; width: 1rem; height: 1rem; min-height: 0; accent-color: var(--accent-ink); }
-.payment-options svg { flex: none; }
+.payment-option input[type="radio"] {
+  position: absolute; inset-inline-start: 12px; width: 1px; height: 1px; min-height: 0;
+  margin: 0; padding: 0; border: 0; opacity: 0;
+}
+.payment-option:has(input:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.payment-icon, .payment-indicator { display: grid; place-items: center; }
+.payment-icon { width: 38px; height: 38px; border-radius: 9px; color: var(--accent-ink); background: var(--soft); }
+.payment-label { min-width: 0; display: grid; gap: 1px; line-height: 1.3; }
+.payment-label strong { font-size: .91rem; font-weight: 800; }
+.payment-label small { font-size: .76rem; color: var(--muted); }
+.payment-indicator {
+  width: 21px; height: 21px; border: 1px solid var(--field-border, #aab4c4); border-radius: 50%;
+  color: var(--accent-on-action); transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+.payment-indicator svg { opacity: 0; }
+@media (hover: hover) {
+  .payment-option:hover { border-color: var(--accent-ink); }
+}
+.payment-option:has(input:checked) { background: var(--accent-tint); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.payment-option:has(input:checked) .payment-icon { background: var(--surface); }
+.payment-option:has(input:checked) .payment-indicator { background: var(--accent-action); border-color: var(--accent-action); }
+.payment-option:has(input:checked) .payment-indicator svg { opacity: 1; }
+@media (forced-colors: active) {
+  .payment-option input[type="radio"] { position: static; opacity: 1; width: 1rem; height: 1rem; grid-area: 1 / 3; }
+  .payment-icon { grid-area: 1 / 1; }
+  .payment-label { grid-area: 1 / 2; }
+  .payment-indicator { display: none; }
+  .payment-option:has(input:checked) { border-color: Highlight; }
+}
 .admin > .pills { background: #eae8dd; border: 1px solid #dbd9cc; border-radius: 12px; padding: 6px; width: fit-content; max-width: 100%; }
 .admin > .pills button { border-color: transparent; }
 .admin > .pills button:hover { border-color: #c5c4b4; }

@@ -41,7 +41,7 @@
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
-[data-theme="dark"] :is(.input-icon, .filter-button, .sort, .payment-options label, .quick-sizes button, .sneaker-sizes button) {
+[data-theme="dark"] :is(.input-icon, .filter-button, .sort, .quick-sizes button, .sneaker-sizes button) {
   background: var(--soft);
   border-color: var(--field-border);
   color: var(--ink);
@@ -85,11 +85,10 @@
   color: var(--ink);
 }
 
-[data-theme="dark"] :is(.payment-options label:has(:checked), .price-filters, .inline-note, .sneaker-toast) {
+[data-theme="dark"] :is(.price-filters, .inline-note, .sneaker-toast) {
   background: var(--accent-tint);
 }
 
-[data-theme="dark"] .payment-options label:has(:checked) { border-color: var(--accent); }
 [data-theme="dark"] :is(.text-button, .sneaker-feedback:not(:empty), .sneaker-favorite[aria-pressed="true"]) { color: var(--accent-ink); }
 [data-theme="dark"] .sneaker-favorite[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--field-border); }
 [data-theme="dark"] .inline-note { color: var(--notice-text); }

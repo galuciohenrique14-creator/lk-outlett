@@ -16,6 +16,14 @@ const labels: [keyof Customer, string, string, number][] = [
   ['cep', 'CEP (opcional)', 'postal-code', 9], ['complement', 'Complemento (opcional)', 'address-line2', 120],
 ]
 
+const paymentDisplay: Record<string, { title: string; detail: string; icon: typeof CreditCard }> = {
+  Pix: { title: 'Pix', detail: 'Transferência instantânea', icon: QrCode },
+  'Dinheiro na entrega': { title: 'Dinheiro', detail: 'Pagamento na entrega', icon: Banknote },
+  'Cartão': { title: 'Cartão', detail: 'Pagamento combinado com a loja', icon: CreditCard },
+  'Cartão de crédito na entrega': { title: 'Cartão de crédito', detail: 'Pagamento na entrega', icon: CreditCard },
+  'Cartão de débito na entrega': { title: 'Cartão de débito', detail: 'Pagamento na entrega', icon: CreditCard },
+}
+
 export function Checkout({ products, lines, update, changeSize, clear, whatsappReady }: { products: StoreProduct[]; lines: Line[]; update: (line: Line, quantity: number) => void; changeSize: (line: Line, size: ProductSize) => void; clear: () => void; whatsappReady: boolean }) {
   const shop = useShop()
   const [customer, setCustomer] = useState(emptyCustomer)
@@ -112,9 +120,14 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
           <fieldset className="payment-picker">
             <legend>Forma de pagamento</legend>
             <div className="payment-options">{shop.payments.map(option => {
-              const Icon = option === 'Pix' ? QrCode : option === 'Dinheiro na entrega' ? Banknote : CreditCard
-              return <label key={option}><input type="radio" name="payment" value={option} checked={payment === option}
-                required onChange={() => setPayment(option)}/><Icon size={17} aria-hidden="true"/><span>{option}</span></label>
+              const { title, detail, icon: Icon } = paymentDisplay[option] ?? { title: option, detail: '', icon: CreditCard }
+              return <label className="payment-option" key={option}>
+                <input type="radio" name="payment" value={option} checked={payment === option}
+                  aria-label={option} required onChange={() => setPayment(option)}/>
+                <span className="payment-icon" aria-hidden="true"><Icon size={21} strokeWidth={1.8}/></span>
+                <span className="payment-label"><strong>{title}</strong>{detail && <small>{detail}</small>}</span>
+                <span className="payment-indicator" aria-hidden="true"><Check size={13} strokeWidth={3}/></span>
+              </label>
             })}</div>
           </fieldset>
           <dl className="totals"><div><dt>Subtotal</dt><dd>{brl(subtotal)}</dd></div><div><dt>Desconto</dt><dd>{brl(discount)}</dd></div><div className="grand-total"><dt>Total dos produtos</dt><dd>{brl(subtotal - discount)}</dd></div></dl>
