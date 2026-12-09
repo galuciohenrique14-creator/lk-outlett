@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light;
+}
+
+.main-nav .theme-toggle {
+  min-width: 37px;
+  padding-inline: 9px;
+}
+
+.main-nav .theme-toggle[aria-pressed="true"] {
+  color: var(--accent-on-dark);
+  background: color-mix(in srgb, var(--accent) 20%, #222226);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111116;
+  --surface: #1a1c25;
+  --soft: #212635;
+  --ink: #f5f7fc;
+  --muted: #b4bfd3;
+  --border: #353b4e;
+  --field-border: #4c576d;
+  --accent-ink: color-mix(in srgb, var(--accent) 44%, white);
+  --accent-tint: color-mix(in srgb, var(--accent) 16%, #1a1c25);
+  --notice-text: #c4ddff;
+  --danger: #ffa7a7;
+  --positive: #94e1b4;
+}
+
+[data-theme="dark"] .site-header {
+  background: #111116;
+  border-bottom-color: var(--border);
+}
+
+[data-theme="dark"] :is(.catalog-controls, .product-card, .sneaker-page .sneaker-buy, .dialog, .checkout-success) {
+  box-shadow: 0 10px 28px #0004;
+}
+
+[data-theme="dark"] :is(.product-card, .showcase-card):is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+[data-theme="dark"] :is(.input-icon, .filter-button, .sort, .payment-options label, .quick-sizes button, .sneaker-sizes button) {
+  background: var(--soft);
+  border-color: var(--field-border);
+  color: var(--ink);
+}
+
+[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--muted); opacity: .86; }
+
+[data-theme="dark"] :is(.form-grid, .coupon-field, .price-filters, .inline-size, .admin-search)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border-color: var(--field-border);
+}
+
+[data-theme="dark"] :is(.pills button, .button.secondary) {
+  border-color: var(--field-border);
+}
+
+[data-theme="dark"] :is(.pills button, .quick-sizes button, .sneaker-sizes button)[aria-pressed="true"] {
+  background: var(--accent-action);
+  border-color: var(--accent-action);
+  color: var(--accent-on-action);
+}
+
+[data-theme="dark"] :is(.wish-button, .card-quick-button, .product-link, .price-filters) {
+  border-color: var(--field-border);
+}
+
+[data-theme="dark"] :is(.wish-button, .card-quick-button, .product-link):is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+
+[data-theme="dark"] :is(.admin > .pills, .checkout-grid aside .panel, .mini-photo, .quick-media, .card-placeholder,
+  .upload, .table-product img, .admin-product-photos img, .sneaker-gallery-photo, .sneaker-gallery-rail button,
+  .sneaker-thumbs button, .sneaker-related a) {
+  background: var(--soft);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] :is(.sneaker-gallery-prev, .sneaker-gallery-next, .sneaker-gallery-photo > span,
+  .sneaker-thumbs .sneaker-more) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+[data-theme="dark"] :is(.payment-options label:has(:checked), .price-filters, .inline-note, .sneaker-toast) {
+  background: var(--accent-tint);
+}
+
+[data-theme="dark"] .payment-options label:has(:checked) { border-color: var(--accent); }
+[data-theme="dark"] :is(.text-button, .sneaker-feedback:not(:empty), .sneaker-favorite[aria-pressed="true"]) { color: var(--accent-ink); }
+[data-theme="dark"] .sneaker-favorite[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--field-border); }
+[data-theme="dark"] .inline-note { color: var(--notice-text); }
+[data-theme="dark"] .error { color: var(--danger); }
+[data-theme="dark"] .success-text { color: var(--positive); }
+[data-theme="dark"] .footer-base .text-button { color: #e7e7ed; }
+
+@media (max-width: 640px) {
+  .main-nav .theme-toggle { min-width: 35px; padding-inline: 7px; }
+}

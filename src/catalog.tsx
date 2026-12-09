@@ -1,0 +1,281 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { brl, departments, normalize } from './store'
+import { matchesProduct, QuickViewButton } from '@/components/ui/store-search'
+import type { StoreProduct } from './store'
+import { ProductImage } from './ui'
+import { brandName, shopDefaults, useShop } from './shop'
+import type { ShopSettings } from './shop'
+import { InteractiveHoverLinks } from '@/components/ui/interactive-hover-links'
+
+type Props = { products: StoreProduct[]; favorites: string[]; toggle: (id: string) => void; openQuick: (id: string) => void; loading: boolean }
+
+function Hero({ showHighlights }: { showHighlights: boolean }) {
+  const shop = useShop()
+  const { search } = useLocation()
+  return <section className="hero" aria-labelledby="hero-title" data-reveal-group>
+    <div className="hero-grain" aria-hidden="true" /><div className="hero-field" aria-hidden="true"/>
+    <div className="hero-top" data-reveal="fade">
+      <span>{shop.heroTopLeft && <><i />{shop.heroTopLeft}</>}</span>
+      {shop.logo && <img className="hero-emblem" data-round={shop.logo === shopDefaults.logo} src={shop.logo} alt="" />}
+      <span>{shop.heroTopRight}</span>
+    </div>
+    <div className="hero-wordmark" aria-hidden="true" data-reveal="rise" style={{ scale: Math.min(1, 10 / Math.max(1, shop.heroWordmark.length)) + ' 1' }}>{shop.heroWordmark}</div>
+    {shop.heroImage && <img className="hero-shoe" data-reveal="from-right" src={shop.heroImage} alt={shop.heroAlt} fetchPriority="high" />}
+    <div className="hero-copy" data-reveal="rise">
+      <h1 id="hero-title">{shop.heroTitle}{shop.heroEmphasis && <><br/><em>{shop.heroEmphasis}</em></>}</h1>
+      {shop.heroDescription && <p>{shop.heroDescription}</p>}
+      <div className="hero-actions"><span data-magnetic><Link className="button primary hero-cta" to={{ search, hash: '#colecao' }}>{shop.heroButton}</Link></span>
+        {showHighlights && <Link className="hero-feature-link" to={{ search, hash: '#destaques' }}>{shop.collectionTitle || 'Veja de perto'}</Link>}
+      </div>
+    </div>
+  </section>
+}
+
+function collectionProducts(products: StoreProduct[], shop: ShopSettings) {
+  if (!shop.showCollection) return []
+  return [...new Set(shop.collectionIds)].flatMap(id => {
+    const product = products.find(item => item.id === id && item.images[0])
+    return product ? [product] : []
+  })
+}
+
+function slideTo(track: HTMLDivElement | null, index: number) {
+  if (track) track.scrollTo({ left: track.clientWidth * index })
+}
+
+export function Campaign({ products, motionEnabled }: { products: StoreProduct[]; motionEnabled: boolean }) {
+  const shop = useShop()
+  const { search } = useLocation()
+  const track = useRef<HTMLDivElement>(null)
+  const direction = useRef(1)
+  const [active, setActive] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const [visible, setVisible] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const highlight = collectionProducts(products, shop)[0]
+  const name = brandName(shop)
+  const slides = [{ id: 'cover', label: 'Capa', content: <Hero showHighlights={Boolean(highlight)}/> }]
+
+  if (shop.logo) slides.push({ id: 'brand', label: name, content:
+    <div className="hero campaign-brand">
+      <div className="page-width campaign-layout" data-reveal-group>
+        <img className="campaign-logo" data-reveal="from-left" data-round={shop.logo === shopDefaults.logo} src={shop.logo} alt="" />
+        <div className="campaign-copy" data-reveal="rise">
+          <h2>{name}</h2>
+          {shop.footerText && <p>{shop.footerText}</p>}
+          <Link className="button primary hero-cta" to={{ search, hash: '#colecao' }}>{shop.heroButton}<ArrowRight size={18} aria-hidden="true"/></Link>
+        </div>
+      </div>
+    </div>,
+  })
+
+  if (highlight) slides.push({ id: 'highlight', label: shop.collectionTitle || 'Veja de perto', content:
+    <div className="hero campaign-highlight">
+      <div className="page-width campaign-layout" data-reveal-group>
+        <div className="campaign-product" data-reveal="from-left"><ProductImage path={highlight.images[0]} name={highlight.name}/></div>
+        <div className="campaign-copy" data-reveal="rise">
+          <p className="eyebrow"><i/>{shop.collectionTitle || 'Veja de perto'}</p>
+          <h2>{highlight.name}</h2>
+          <Link className="button primary hero-cta" to={'/produto/' + highlight.id}>Ver produto<ArrowRight size={18} aria-hidden="true"/></Link>
+        </div>
+      </div>
+    </div>,
+  })
+
+  const last = slides.length - 1
+  const current = Math.min(active, last)
+
+  useEffect(() => {
+    const node = track.current
+    if (!node || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.intersectionRatio >= 0.4), { threshold: 0.4 })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const rotating = last > 0 && visible && playing && motionEnabled && !hovered && !focused
+  useEffect(() => {
+    if (!rotating) return
+    const cycle = window.setInterval(() => {
+      if (document.hidden) return
+      if (current === 0) direction.current = 1
+      if (current === last) direction.current = -1
+      slideTo(track.current, current + direction.current)
+    }, 8500)
+    return () => window.clearInterval(cycle)
+  }, [current, last, rotating])
+
+  function choose(index: number) {
+    setPlaying(false)
+    slideTo(track.current, Math.min(last, Math.max(0, index)))
+  }
+
+  return <section className="campaign" aria-label="Destaques da loja" aria-roledescription={last > 0 ? 'carrossel' : undefined}
+    onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+    onPointerLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+    <div ref={track} className="campaign-track" tabIndex={last > 0 ? 0 : undefined}
+      aria-label={last > 0 ? 'Banners, use as setas para navegar' : undefined}
+      onPointerDown={event => { if (event.pointerType === 'touch') setPlaying(false) }}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+        event.preventDefault()
+        choose(current + (event.key === 'ArrowRight' ? 1 : -1))
+      }}
+      onScroll={event => {
+        const node = event.currentTarget
+        setActive(Math.round(node.scrollLeft / Math.max(1, node.clientWidth)))
+      }}>
+      {slides.map((slide, index) => <div key={slide.id} className="campaign-slide" role="group"
+        aria-label={slide.label + ' · ' + (index + 1) + ' de ' + slides.length} aria-hidden={index !== current || undefined} inert={index !== current}>
+        {slide.content}
+      </div>)}
+    </div>
+    {last > 0 && <div className="campaign-controls" aria-label="Controles do carrossel">
+      {motionEnabled && <button type="button" onClick={() => setPlaying(value => !value)}
+        aria-label={playing ? 'Pausar carrossel' : 'Reproduzir carrossel'}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>}
+      <button type="button" aria-label="Banner anterior" disabled={current === 0} onClick={() => choose(current - 1)}><ChevronLeft size={20}/></button>
+      {slides.map((slide, index) => <button type="button" className="campaign-dot" key={slide.id} aria-label={'Mostrar banner ' + slide.label}
+        aria-pressed={index === current} onClick={() => choose(index)}><span/></button>)}
+      <button type="button" aria-label="Próximo banner" disabled={current === last} onClick={() => choose(current + 1)}><ChevronRight size={20}/></button>
+      <span className="sr-only" aria-live={rotating ? 'off' : 'polite'}>{slides[current].label}, banner {current + 1} de {slides.length}</span>
+    </div>}
+  </section>
+}
+
+export function ServiceStrip() {
+  const { benefits } = useShop()
+  const icons = [<Box size={19} strokeWidth={1.6}/>, <Ruler size={19} strokeWidth={1.6}/>, <CircleCheck size={19} strokeWidth={1.6}/>]
+  if (!benefits.some(Boolean)) return null
+  return <div className="service-strip" aria-label="Informações da coleção" data-reveal-group>
+    {benefits.map((text, index) => text && <span key={index} data-reveal="fade">{icons[index]}{text}</span>)}
+  </div>
+}
+export function ProductCard({ product, favorite, toggle, openQuick }: { product: StoreProduct; favorite: boolean; toggle: () => void; openQuick?: () => void }) {
+  const { showFavorites, showQuickView, storefrontBrands } = useShop()
+  const brand = storefrontBrands.find(item => item.id === product.brand_id && item.visible)
+  const link = '/produto/' + product.id
+  const previousPrice = product.old_price
+  return <article className="product-card" data-available={product.in_stock} data-reveal="scale" data-tilt>
+    <div className="product-media">
+      <Link to={link} tabIndex={-1} aria-hidden="true"><ProductImage path={product.images[0]} name={product.name} /></Link>
+      {!product.in_stock ? <span className="product-label sold-out">Esgotado</span> : product.featured && <span className="product-label">Destaque</span>}
+      {showQuickView && openQuick && <QuickViewButton product={product} open={openQuick}/>}
+      {showFavorites && <button className={'wish-button' + (favorite ? ' selected' : '')} aria-label={(favorite ? 'Remover dos favoritos: ' : 'Salvar nos favoritos: ') + product.name} aria-pressed={favorite} onClick={toggle}><Heart size={18} strokeWidth={1.7} fill={favorite ? 'currentColor' : 'none'}/></button>}
+    </div>
+    <div className="product-info">
+      <small className="product-category">{[brand?.name, product.modalities.length ? product.modalities.join(' · ') : product.category].filter(Boolean).join(' · ')}</small>
+      <h3><Link to={link}>{product.name}</Link></h3>
+      <div className="price"><strong>{brl(product.price)}</strong>{previousPrice !== null && previousPrice > product.price && <del>{brl(previousPrice)}</del>}</div>
+      <Link to={link} className="product-link">
+        <span>{product.in_stock ? (product.kind === 'clothing' ? 'Escolher tamanho' : 'Escolher numeração') : 'Ver produto'}</span>
+        <ArrowRight size={17} aria-hidden="true"/>
+      </Link>
+    </div>
+  </article>
+}
+
+export function Catalog({ products, favorites, toggle, openQuick, loading }: Props) {
+  const shop = useShop()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const selectedDepartment = departments.find(item => item.slug === params.get('setor'))
+  const modality = shop.showModalities && selectedDepartment?.kind !== 'clothing' ? params.get('tipo') ?? '' : ''
+  const department = selectedDepartment?.kind ?? (modality ? 'footwear' : undefined)
+  const departmentProducts = useMemo(() => products.filter(p => !department || p.kind === department), [department, products])
+  const categories = useMemo(() => [...new Map(
+    departmentProducts.filter(p => p.category.trim()).map(p => [normalize(p.category), p.category] as const)
+  )].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')), [departmentProducts])
+  const category = params.get('categoria') ?? ''
+  const categoryFilter = categories.some(([key]) => key === category) ? category : ''
+  const selectedBrand = shop.storefrontBrands.find(brand => brand.visible && brand.id === params.get('marca'))
+  const search = shop.showSearch ? params.get('q') ?? '' : ''
+  const [minimum, setMinimum] = useState('')
+  const [maximum, setMaximum] = useState('')
+  const [sort, setSort] = useState('featured')
+  const [filters, setFilters] = useState(false)
+  const [pages, setPages] = useState(1)
+  const limit = pages * shop.catalogPageSize
+
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    if (!value) next.delete(key)
+    else next.set(key, value)
+    if (key === 'setor') { next.delete('tipo'); next.delete('categoria') }
+    if (key === 'tipo' && value) next.set('setor', 'calcados')
+    setPages(1)
+    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true })
+  }
+
+  const shown = useMemo(() => {
+    const result = departmentProducts.filter(p =>
+      (!modality || p.modalities.includes(modality)) &&
+      (!categoryFilter || normalize(p.category) === categoryFilter) &&
+      (!selectedBrand || p.brand_id === selectedBrand.id) &&
+      (!search.trim() || matchesProduct(p, search, shop.storefrontBrands.find(brand => brand.visible && brand.id === p.brand_id)?.name)) &&
+      (!shop.showPriceFilter || ((!minimum || p.price >= Number(minimum) * 100) && (!maximum || p.price <= Number(maximum) * 100))))
+    if (sort !== 'featured') result.sort((a, b) => sort === 'low' ? a.price - b.price : b.price - a.price)
+    return result
+  }, [departmentProducts, modality, categoryFilter, search, minimum, maximum, sort, selectedBrand, shop.showPriceFilter, shop.storefrontBrands])
+
+  return <section id="colecao" className="catalog page-width" tabIndex={-1} data-reveal-group>
+    <div className="catalog-heading" data-reveal="rise">
+      <div>{shop.catalogEyebrow && <p className="eyebrow"><i/>{shop.catalogEyebrow}</p>}<h2>{shop.catalogTitle}<span>.</span></h2></div>
+      <div className="pills" aria-label="Departamento">
+        <button type="button" aria-pressed={!department} onClick={() => update('setor', '')}>Tudo</button>
+        {departments.map(({ slug, label, kind }) => <button key={slug} type="button" aria-pressed={department === kind}
+          onClick={() => update('setor', slug)}>{label}</button>)}
+      </div>
+    </div>
+    <div className="catalog-controls" data-reveal="rise">
+      {shop.showSearch && <label className="input-icon"><Search size={18}/><input type="search" placeholder="Buscar roupas e calçados..." aria-label="Buscar produtos" value={search} onChange={e => update('q', e.target.value)}/>{search && <button type="button" className="icon-button" onClick={() => update('q', '')} aria-label="Limpar busca"><X size={16}/></button>}</label>}
+      {categories.length > 1 && <label className="sort catalog-category"><span>Categoria</span>
+        <select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e => update('categoria', e.target.value)}>
+          <option value="">Todas</option>{categories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>}
+      {shop.showModalities && department !== 'clothing' && <label className="sort catalog-modality"><span>Modalidade</span>
+        <select aria-label="Filtrar por modalidade" value={modality} onChange={e => update('tipo', e.target.value)}>
+          <option value="">Todas</option><option>Futsal</option><option>Society</option>
+        </select></label>}
+      {shop.showPriceFilter && <button className="filter-button" onClick={() => setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={17}/> Preço{(minimum || maximum) && ' •'}</button>}
+      <label className="sort"><span>Ordenar</span><select aria-label="Ordenar produtos" value={sort} onChange={e => { setSort(e.target.value); setPages(1) }}><option value="featured">Em destaque</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></label>
+    </div>
+    {selectedBrand && <p className="catalog-brand-filter"><button type="button" className="button secondary" onClick={() => update('marca', '')}
+      aria-label={'Remover filtro de marca ' + selectedBrand.name}>{selectedBrand.name}<X size={16} aria-hidden="true"/></button></p>}
+    {shop.showPriceFilter && filters && <div className="price-filters"><label>Preço mínimo (R$)<input type="number" min="0" step="0.01" value={minimum} onChange={e => { setMinimum(e.target.value); setPages(1) }} /></label><label>Preço máximo (R$)<input type="number" min="0" step="0.01" value={maximum} onChange={e => { setMaximum(e.target.value); setPages(1) }} /></label><button className="text-button" onClick={() => { setMinimum(''); setMaximum('') }}>Limpar preços</button></div>}
+    <p className="count" aria-live="polite">{loading ? 'Carregando a coleção...' : shown.length + (shown.length === 1 ? ' produto' : ' produtos')}</p>
+    {loading ? <div className="product-grid" aria-hidden="true">{[0, 1, 2, 3].map(index => <div className="card-placeholder" key={index}/>)}</div> : shown.length ? <div className="product-grid" data-reveal-group>{shown.slice(0, limit).map(product => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.id)} toggle={() => toggle(product.id)} openQuick={() => openQuick(product.id)} />)}</div> : <div className="empty">
+      <h3>{department === 'clothing' && !departmentProducts.length ? 'Nenhuma roupa publicada ainda' : 'Nenhum produto encontrado'}</h3>
+      <p>{department === 'clothing' && !departmentProducts.length ? 'Veja os calçados disponíveis na coleção.' : 'Experimente outro termo ou ajuste os filtros.'}</p>
+      <button className="button secondary" onClick={() => {
+        setMinimum(''); setMaximum(''); setPages(1)
+        navigate({ search: '', hash: location.hash }, { replace: true })
+      }}>{department === 'clothing' && !departmentProducts.length ? 'Ver catálogo completo' : 'Limpar filtros'}</button>
+    </div>}
+    {shown.length > limit && <div className="catalog-more"><button className="button secondary" onClick={() => setPages(n => n + 1)}>Ver mais produtos</button></div>}
+  </section>
+}
+
+
+
+export function CollectionLinks({ products }: { products: StoreProduct[] }) {
+  const shop = useShop()
+  if (!shop.showCollection) return null
+  const picks = collectionProducts(products, shop)
+  return <InteractiveHoverLinks title={shop.collectionTitle || 'Veja de perto'} links={picks.map(product => ({
+    heading: product.name.replace(/^Chuteira /, ''),
+    subheading: product.images.length > 1 ? product.images.length + ' fotos · ' + brl(product.price) : brl(product.price),
+    imgSrc: product.images[0],
+    href: '/produto/' + product.id,
+  }))}/>
+}
+
+
+
+
+

@@ -1,0 +1,64 @@
+.brand-band {
+  background: var(--soft); border-block: 1px solid var(--border); padding-block: clamp(24px, 4vw, 44px);
+}
+#marcas, #instagram { scroll-margin-top: 104px; }
+#marcas:focus-visible, #instagram:focus-visible { outline: none; }
+.brand-band h2 {
+  color: var(--muted); font-size: .78rem; font-weight: 800;
+  letter-spacing: .13em; text-align: center; text-transform: uppercase; margin-bottom: 12px;
+}
+.brand-band-row { position: relative; padding-inline: clamp(35px, 6vw, 60px); }
+.brand-track {
+  display: flex; justify-content: safe center; overflow: auto hidden;
+  scrollbar-width: none; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  overscroll-behavior-inline: contain; list-style: none; padding: 5px 0; margin: 0;
+}
+.brand-track::-webkit-scrollbar { display: none; }
+.brand-track li { flex: 0 0 min(28%, 242px); min-width: 0; scroll-snap-align: center; }
+.brand-mark {
+  display: grid; place-items: center; min-height: 99px; padding: 10px 12px;
+  color: var(--muted); border-radius: 12px; margin: 3px; text-align: center;
+  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease, transform var(--motion-medium) var(--motion-ease);
+}
+.brand-mark img { display: block; width: min(100%, 125px); height: 65px; object-fit: contain; opacity: .69; }
+:root[data-theme="dark"] .brand-mark img[src$=".svg"] { filter: brightness(0) invert(1); }
+.brand-mark span { font: 900 clamp(1.4rem, 2.8vw, 2.4rem)/1 var(--display); overflow-wrap: anywhere; }
+.brand-mark:is(:hover, :focus-visible) { color: var(--accent-ink); background: var(--surface); }
+.brand-mark:is(:hover, :focus-visible) img { opacity: 1; }
+.brand-mark:active { transform: scale(.97); }
+.brand-step {
+  position: absolute; inset-block-start: 50%; inset-inline-start: 0; translate: 0 -50%;
+  width: 37px; height: 37px; display: grid; place-items: center; padding: 0;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 50%;
+}
+.brand-step:last-child { inset-inline: auto 0; }
+.brand-step[hidden] { display: none; }
+.brand-step:hover:not(:disabled) { color: var(--accent-ink); border-color: var(--accent); }
+.catalog-brand-filter { margin-block: 12px 0; }
+.catalog-brand-filter .button { min-height: 36px; padding: 6px 10px; border-radius: 30px; color: var(--accent-ink); background: var(--accent-tint); }
+.nav-label { max-width: clamp(55px, 16vw, 124px); overflow: hidden; text-overflow: ellipsis; }
+.footer-inner h2 { overflow-wrap: anywhere; }
+.instagram-band { background: var(--surface); color: var(--ink); text-align: center; }
+.instagram-band-inner { display: grid; justify-items: center; gap: 14px; padding-block: clamp(38px, 7vw, 80px); }
+.instagram-band h2 { font-size: clamp(1.6rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.04em; }
+.instagram-band h2 a { display: inline-flex; align-items: center; gap: 9px; overflow-wrap: anywhere; }
+.instagram-band h2 svg { color: var(--accent-ink); }
+.instagram-band p { color: var(--muted); overflow-wrap: anywhere; }
+.instagram-band .instagram-button { border-radius: 40px; }
+.brand-editor { display: grid; gap: 11px; margin-block: 12px; }
+.brand-editor-row { min-width: 0; border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+.brand-editor-row legend { padding-inline: 5px; font-weight: 750; }
+.brand-editor-actions { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .brand-track li { flex-basis: 33.333%; }
+}
+@media (max-width: 800px) {
+  #marcas, #instagram { scroll-margin-top: 112px; }
+}
+@media (max-width: 640px) {
+  .brand-track li { flex-basis: 66.666%; }
+}
+@media (max-width: 365px) {
+  .nav-label { max-width: 66px; }
+}
