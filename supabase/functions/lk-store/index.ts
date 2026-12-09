@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 const operations = new Set(['lk_storefront', 'lk_quote', 'lk_checkout'])
