@@ -1,81 +1,115 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import AutoScroll from 'embla-carousel-auto-scroll'
+import useEmblaCarousel from 'embla-carousel-react'
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Pause, Play } from 'lucide-react'
 import { Link } from 'react-router'
 import { instagramHandle, instagramProfile, useShop } from './shop'
 import { FAQ } from './shop-pages'
 import type { StorefrontBrand } from './shop'
 import './storefront-content.css'
 
-function BrandMark({ brand }: { brand: StorefrontBrand }) {
+function BrandMark({ brand, copy }: { brand: StorefrontBrand; copy: boolean }) {
   const [failed, setFailed] = useState('')
-  return <Link className="brand-mark" to={'/?marca=' + brand.id + '#colecao'} aria-label={'Ver produtos ' + brand.name}>
+  return <Link className="brand-mark" to={'/?marca=' + brand.id + '#colecao'} aria-label={'Ver produtos ' + brand.name} tabIndex={copy ? -1 : undefined}>
     {brand.image && failed !== brand.image
       ? <img src={brand.image} alt={brand.name} loading="lazy" decoding="async" onError={() => setFailed(brand.image)}/>
       : <span>{brand.name}</span>}
   </Link>
 }
 
-function BrandRail({ brands, title }: { brands: StorefrontBrand[]; title: string }) {
-  const rail = useRef<HTMLUListElement>(null)
-  const [edges, setEdges] = useState({ previous: false, next: false })
-
-  function updateArrows() {
-    const row = rail.current
-    if (!row) return
-    const previous = row.scrollLeft > 2
-    const next = row.scrollLeft + row.clientWidth < row.scrollWidth - 2
-    setEdges(current => current.previous === previous && current.next === next ? current : { previous, next })
-  }
+function BrandRail({ brands, title, motionEnabled }: { brands: StorefrontBrand[]; title: string; motionEnabled: boolean }) {
+  const looping = brands.length > 1
+  const track = useRef<HTMLDivElement>(null)
+  const [playing, setPlaying] = useState(true)
+  const [visible, setVisible] = useState(false)
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [autoScroll] = useState(() => AutoScroll({ speed: 2.6, startDelay: 240, playOnInit: false, stopOnFocusIn: false }))
+  const [viewport, carousel] = useEmblaCarousel({ loop: looping, align: 'start', duration: 22, active: looping }, [autoScroll])
+  const copies = looping ? Math.ceil(8 / brands.length) : 1
 
   useEffect(() => {
-    const node = rail.current
-    if (!node) return
-    updateArrows()
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateArrows)
-      return () => window.removeEventListener('resize', updateArrows)
+    const node = track.current
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
     }
-    const changes = new ResizeObserver(updateArrows)
-    changes.observe(node)
-    return () => changes.disconnect()
-  }, [brands.length])
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const update = () => setPageVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
+  const rotating = looping && motionEnabled && playing && visible && pageVisible && !hovered && !focused && !dragging
+
+  useEffect(() => {
+    if (!carousel) return
+    const startDrag = () => setDragging(true)
+    const endDrag = () => setDragging(false)
+    const sync = () => {
+      if (rotating) autoScroll.play()
+      else autoScroll.stop()
+    }
+    sync()
+    carousel.on('reInit', sync).on('pointerDown', startDrag).on('pointerUp', endDrag)
+    return () => {
+      carousel.off('reInit', sync).off('pointerDown', startDrag).off('pointerUp', endDrag)
+    }
+  }, [autoScroll, carousel, rotating])
 
   function step(direction: -1 | 1) {
-    const row = rail.current
-    if (!row) return
-    const max = row.scrollWidth - row.clientWidth
-    const trackCenter = row.getBoundingClientRect().left + row.clientWidth / 2
-    const offsets = [0, max, ...Array.from(row.children, item => {
-      const bounds = item.getBoundingClientRect()
-      return Math.min(max, Math.max(0, row.scrollLeft + bounds.left + bounds.width / 2 - trackCenter))
-    })].sort((a, b) => direction * (a - b))
-    const next = offsets.find(offset => (offset - row.scrollLeft) * direction > 2)
-    if (next !== undefined) row.scrollTo({ left: next })
+    autoScroll.stop()
+    if (direction === 1) carousel?.scrollNext(!motionEnabled)
+    else carousel?.scrollPrev(!motionEnabled)
+    if (rotating) autoScroll.play(650)
   }
 
-  const canScroll = edges.previous || edges.next
   return <section className="brand-band" id="marcas" aria-labelledby="brand-band-title" tabIndex={-1}>
     <div className="page-width brand-band-inner">
-      <h2 id="brand-band-title" data-reveal="fade">{title || 'Marcas'}</h2>
-      <div className="brand-band-row">
-        <button type="button" className="brand-step" aria-label="Marcas anteriores" onClick={() => step(-1)}
-          hidden={!canScroll} disabled={!edges.previous}><ChevronLeft size={20} aria-hidden="true"/></button>
-        <ul ref={rail} className="brand-track" onScroll={updateArrows}>
-          {brands.map(brand => <li key={brand.id}><BrandMark brand={brand}/></li>)}
-        </ul>
-        <button type="button" className="brand-step" aria-label="Próximas marcas" onClick={() => step(1)}
-          hidden={!canScroll} disabled={!edges.next}><ChevronRight size={20} aria-hidden="true"/></button>
+      <div className="brand-band-header">
+        <h2 id="brand-band-title" data-reveal="fade">{title || 'Marcas'}</h2>
+        {looping && motionEnabled && <button type="button" className="brand-play" onClick={() => setPlaying(value => !value)}
+          aria-label={playing ? 'Pausar carrossel de marcas' : 'Reproduzir carrossel de marcas'}>
+          {playing ? <Pause size={17} aria-hidden="true"/> : <Play size={17} aria-hidden="true"/>}
+        </button>}
+      </div>
+      <div ref={track} className="brand-band-row" data-loop={looping}
+        onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+        onPointerLeave={() => setHovered(false)}
+        onTouchCancel={() => setDragging(false)}
+        onFocus={event => setFocused(event.target.matches('.brand-mark:focus-visible'))}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+        {looping && <button type="button" className="brand-step" aria-label="Marcas anteriores" onClick={() => step(-1)}>
+          <ChevronLeft size={20} aria-hidden="true"/>
+        </button>}
+        <div ref={viewport} className="brand-viewport" onDragStart={event => event.preventDefault()}>
+          <ul className="brand-track">
+            {Array.from({ length: copies }, (_, copy) => brands.map(brand => <li key={brand.id + ':' + copy} aria-hidden={copy > 0 || undefined}>
+              <BrandMark brand={brand} copy={copy > 0}/>
+            </li>))}
+          </ul>
+        </div>
+        {looping && <button type="button" className="brand-step" aria-label="Próximas marcas" onClick={() => step(1)}>
+          <ChevronRight size={20} aria-hidden="true"/>
+        </button>}
       </div>
     </div>
   </section>
 }
 
-export function StorefrontContent({ whatsappReady }: { whatsappReady: boolean }) {
+export function StorefrontContent({ whatsappReady, motionEnabled }: { whatsappReady: boolean; motionEnabled: boolean }) {
   const shop = useShop()
   const brands = shop.storefrontBrands.filter(brand => brand.visible)
   const profile = instagramProfile(shop.footerInstagram)
   return <>
-    {shop.showBrands && brands.length > 0 && <BrandRail brands={brands} title={shop.brandSectionTitle}/>}
+    {shop.showBrands && brands.length > 0 && <BrandRail brands={brands} title={shop.brandSectionTitle} motionEnabled={motionEnabled}/>}
     <FAQ whatsappReady={whatsappReady}/>
     {shop.showInstagram && profile && <section className="instagram-band" id="instagram" aria-label="Instagram da loja" tabIndex={-1}>
       <div className="page-width instagram-band-inner" data-reveal="rise">

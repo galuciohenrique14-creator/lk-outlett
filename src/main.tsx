@@ -359,7 +359,7 @@ function App() {
       <Route path="/" element={<main>{shop.showHero && <Campaign products={products} motionEnabled={motion.enabled}/>}{shop.showBenefits && <ServiceStrip/>}
         {catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}
         <ClothingCategories products={products} loading={loading}/>{catalog(!shop.showHero)}<CollectionLinks products={products}/>
-        <Cases products={products}/><StorefrontContent whatsappReady={whatsappReady}/></main>}/>
+        <Cases products={products}/><StorefrontContent whatsappReady={whatsappReady} motionEnabled={motion.enabled}/></main>}/>
       {[{ slug: 'colecao', label: 'Catálogo' }, ...departments].map(({ slug, label }) =>
         <Route key={slug} path={'/' + slug} element={<main>
           <div className="page-width shop-catalog-crumb"><Breadcrumbs items={[{ label }]}/></div>
