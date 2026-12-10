@@ -112,13 +112,10 @@ body { color: var(--ink); background: var(--paper); }
 .hero-feature-link { border-bottom: 1px solid #d4e3ff66; color: var(--on-dark); font-size: .86rem; font-weight: 750; padding: 8px 0 4px; }
 .hero-feature-link:hover { color: var(--accent-on-dark); }
 .campaign { background: var(--dark); color: var(--on-dark); }
-.campaign-track {
-  display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-inline: contain;
-  scroll-behavior: smooth; scroll-snap-type: x mandatory;
-}
-.campaign-track::-webkit-scrollbar { display: none; }
+.campaign-track { overflow: hidden; }
+.campaign-slides { display: flex; touch-action: pan-y pinch-zoom; }
 .campaign-track:focus-visible { outline: 2px solid #eeeef6; outline-offset: -3px; }
-.campaign-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.campaign-slide { flex: 0 0 100%; min-width: 0; }
 .campaign-brand, .campaign-highlight { display: grid; align-items: center; }
 .campaign-brand {
   background: radial-gradient(ellipse at 27% 47%, color-mix(in srgb, var(--accent) 23%, #282b38), #1a1d29 45%, var(--dark) 78%);
@@ -293,9 +290,6 @@ body { color: var(--ink); background: var(--paper); }
 .admin > .pills { background: #eae8dd; border: 1px solid #dbd9cc; border-radius: 12px; padding: 6px; width: fit-content; max-width: 100%; }
 .admin > .pills button { border-color: transparent; }
 .admin > .pills button:hover { border-color: #c5c4b4; }
-.admin-product-controls, .admin-product-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.admin-product-filters { min-width: 0; }
-.admin-product-filters > label { min-width: 0; }
 .admin-product-actions { display: flex; gap: 12px; align-items: center; }
 .admin-product-actions button { display: inline-flex; gap: 5px; align-items: center; }
 .admin-product-actions button:last-child { color: var(--danger, #9f2430); }

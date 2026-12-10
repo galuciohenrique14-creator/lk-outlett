@@ -31,6 +31,10 @@ function BrandRail({ brands, title }: { brands: StorefrontBrand[]; title: string
     const node = rail.current
     if (!node) return
     updateArrows()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateArrows)
+      return () => window.removeEventListener('resize', updateArrows)
+    }
     const changes = new ResizeObserver(updateArrows)
     changes.observe(node)
     return () => changes.disconnect()
@@ -38,8 +42,15 @@ function BrandRail({ brands, title }: { brands: StorefrontBrand[]; title: string
 
   function step(direction: -1 | 1) {
     const row = rail.current
-    const item = row?.firstElementChild
-    if (row && item) row.scrollBy({ left: direction * item.getBoundingClientRect().width })
+    if (!row) return
+    const max = row.scrollWidth - row.clientWidth
+    const trackCenter = row.getBoundingClientRect().left + row.clientWidth / 2
+    const offsets = [0, max, ...Array.from(row.children, item => {
+      const bounds = item.getBoundingClientRect()
+      return Math.min(max, Math.max(0, row.scrollLeft + bounds.left + bounds.width / 2 - trackCenter))
+    })].sort((a, b) => direction * (a - b))
+    const next = offsets.find(offset => (offset - row.scrollLeft) * direction > 2)
+    if (next !== undefined) row.scrollTo({ left: next })
   }
 
   const canScroll = edges.previous || edges.next

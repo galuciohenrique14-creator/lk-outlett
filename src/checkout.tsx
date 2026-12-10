@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Banknote, Check, CreditCard, MessageCircle, QrCode } from 'lucide-react'
 import { Link } from 'react-router'
-import type { CheckoutReceipt, Customer, Line, ProductSize, StoreProduct, Quote } from './store'
-import { brl, demoEnabled, productSizes, storeRequest } from './store'
+import type { CheckoutReceipt, Customer, Line, StoreProduct, Quote } from './store'
+import { brl, demoEnabled, lineAvailable, storeRequest } from './store'
 import { CartRows } from './product'
 import { useShop } from './shop'
 import { Empty } from './ui'
@@ -25,9 +25,9 @@ const paymentDisplay: Record<string, { title: string; detail: string; icon: type
   'Cartão de débito na entrega': { title: 'Cartão de débito', detail: 'Pagamento na entrega', icon: CreditCard },
 }
 
-export function Checkout({ products, lines, update, changeSize, clear, whatsappReady, onRegistered, hasReceipt }: {
+export function Checkout({ products, lines, update, changeVariant, clear, whatsappReady, onRegistered, hasReceipt }: {
   products: StoreProduct[]; lines: Line[]; update: (line: Line, quantity: number) => void;
-  changeSize: (line: Line, size: ProductSize) => void; clear: () => void; whatsappReady: boolean;
+  changeVariant: (line: Line, variant: Pick<Line, 'size' | 'color'>) => void; clear: () => void; whatsappReady: boolean;
   onRegistered: (receipt: CheckoutReceipt) => void; hasReceipt: boolean;
 }) {
   const shop = useShop()
@@ -45,7 +45,7 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
   const currentQuote = quote?.signature === cartSignature ? quote : undefined
   const subtotal = currentQuote?.value.subtotal ?? lines.reduce((sum, line) => sum + (products.find(p => p.id === line.id)?.price ?? 0) * line.quantity, 0)
   const discount = currentQuote?.value.discount ?? 0
-  const available = lines.every(line => products.some(p => p.id === line.id && p.in_stock && productSizes(p).includes(line.size)))
+  const available = lines.every(line => products.some(p => p.id === line.id && lineAvailable(p, line)))
   async function applyCoupon() {
     const code = coupon.toUpperCase().trim()
     if (!code) { setQuote(undefined); setCouponMessage(''); return }
@@ -91,11 +91,11 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
     {!shop.acceptOrders ? (
       <>
         <p className="inline-note" role="status">{shop.pausedText || 'A loja pausou novos pedidos.'}</p>
-        <section className="panel"><h2>Produtos</h2><CartRows products={products} lines={lines} update={update} changeSize={changeSize}/></section>
+        <section className="panel"><h2>Produtos</h2><CartRows products={products} lines={lines} update={update} changeVariant={changeVariant}/></section>
       </>
     ) : <form className="checkout-grid" onSubmit={checkout} data-reveal-group>
       <div className="checkout-column">
-        <section className="panel" data-reveal="fade"><h2>Produtos</h2><CartRows products={products} lines={lines} update={update} changeSize={changeSize}/></section>
+        <section className="panel" data-reveal="fade"><h2>Produtos</h2><CartRows products={products} lines={lines} update={update} changeVariant={changeVariant}/></section>
         <section className="panel" data-reveal="fade"><h2>Dados de entrega</h2><div className="form-grid">
           {labels.map(([field, label, autocomplete, maxLength]) => <label key={field}>{label}<input value={customer[field]} autoComplete={demoEnabled ? 'off' : autocomplete} inputMode={field === 'phone' || field === 'cep' ? 'numeric' : 'text'} required={field !== 'cep' && field !== 'complement'} maxLength={maxLength} onChange={e => setCustomer(data => ({ ...data, [field]: e.target.value }))}/></label>)}
         </div></section>

@@ -253,6 +253,12 @@ th{color:var(--muted)}.table-product{display:flex;align-items:center;gap:7px}.ta
 .hero-copy{overflow-wrap:anywhere}
 .hero-copy p{white-space:pre-line}
 .admin-header-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-departments{margin-block:0 18px}
+.admin-departments button{display:inline-flex;align-items:center;gap:7px}
+.admin-departments button span{font-size:.78rem;opacity:.78}
+.admin-catalog-search{margin-block:0 16px;max-width:380px}
+.admin-panel .admin-product-controls{gap:10px;flex-wrap:wrap}
+.admin-color-field small{display:block;margin-top:5px;color:var(--muted);font-size:.8rem;font-weight:400}
 .admin-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:13px}
 .admin-overview-card{display:grid;align-content:start;gap:7px;text-align:left;min-height:110px}
 .admin-overview-card strong{font-size:1.12rem}

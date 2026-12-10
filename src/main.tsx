@@ -6,9 +6,9 @@ import { Admin } from './admin'
 import { Campaign, Catalog, ClothingCategories, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
 import { Checkout } from './checkout'
 import { CartRows, ProductDetail } from './product'
-import { brl, catalogLink, clothingLineLink, clothingLines, departmentLink, departments, lineKey, productSizes, storePhoneLink, supabase } from './store'
+import { brl, catalogLink, clothingLineLink, clothingLines, departmentLink, departments, lineAvailable, lineKey, productColors, productSizes, storePhoneLink, supabase } from './store'
 import { accents, brandName, instagramProfile, loadStore, shopDefaults, ShopProvider, useShop } from './shop'
-import type { CheckoutReceipt, Line, ProductSize, Receipt, StoreProduct } from './store'
+import type { CheckoutReceipt, Line, Receipt, StoreProduct } from './store'
 import { Empty, Modal, usePersistent } from './ui'
 import { useStoreNavigation } from './navigation'
 import { useMotionPreference, usePointerEffects, useScrollReveals } from './motion'
@@ -304,7 +304,7 @@ function App() {
     const product = products.find(p => p.id === line.id)
     const current = cart.find(item => lineKey(item) === lineKey(line))?.quantity ?? 0
     if (quantity > current) {
-      if (!product || !productSizes(product).includes(line.size) || !product.in_stock || quantity > 20) return false
+      if (!product || !lineAvailable(product, line) || quantity > 20) return false
     }
     setCart(items => {
       const result = items.filter(item => lineKey(item) !== lineKey(line))
@@ -319,14 +319,23 @@ function App() {
     return true
   }
 
-  function changeSize(line: Line, size: ProductSize) {
+  function changeVariant(line: Line, variant: Pick<Line, 'size' | 'color'>) {
     const product = products.find(p => p.id === line.id)
-    if (size === line.size || !product || !productSizes(product).includes(size)) return
+    if (!product) return
+    const next = { ...line, ...variant }
+    const previousKey = lineKey(line)
+    const nextKey = lineKey(next)
+    if (previousKey === nextKey) return
+    if (next.size !== line.size && !productSizes(product).includes(next.size)) return
+    const colors = productColors(product)
+    if (next.color !== line.color && (colors.length ? !colors.includes(next.color ?? '') : Boolean(next.color))) return
     setCart(items => {
-      const sameSize = items.find(item => item.id === line.id && item.size === size)
-      const quantity = line.quantity + (sameSize?.quantity ?? 0)
+      const previous = items.find(item => lineKey(item) === previousKey)
+      if (!previous) return items
+      const sameVariant = items.find(item => lineKey(item) === nextKey)
+      const quantity = previous.quantity + (sameVariant?.quantity ?? 0)
       if (quantity > 20) return items
-      return [...items.filter(item => item.id !== line.id || (item.size !== line.size && item.size !== size)), { ...line, size, quantity }]
+      return [...items.filter(item => lineKey(item) !== previousKey && lineKey(item) !== nextKey), { ...next, quantity }]
     })
   }
 
@@ -359,7 +368,7 @@ function App() {
         </main>}/>)}
       <Route path="/produto/:id/:slug?" element={<DetailRoute products={products} favorites={favorites} toggle={toggle} add={add} openCart={() => setCartOpen(true)} loading={loading}/>}/>
       <Route path="/lista" element={<WishList products={products} favorites={favorites} toggle={toggle}/>}/>
-      <Route path="/carrinho" element={<Checkout products={products} lines={cart} update={update} changeSize={changeSize}
+      <Route path="/carrinho" element={<Checkout products={products} lines={cart} update={update} changeVariant={changeVariant}
         clear={() => setCart([])} hasReceipt={Boolean(order)} onRegistered={orderRegistered} whatsappReady={whatsappReady}/>}/>
       <Route path="/obrigado" element={<Thanks order={order} stopAutoOpen={stopAutoOpen} whatsappReady={whatsappReady}/>}/>
       <Route path="/faq" element={<main><FAQ standalone whatsappReady={whatsappReady}/></main>}/>
@@ -380,7 +389,7 @@ function App() {
     <div className="pointer-effects" aria-hidden="true" ref={pointerLayers}><span className="pointer-spotlight"/><span className="pointer-ring"/></div>
     {searchOpen && shop.showSearch && <StoreSearch products={products} close={() => setSearchOpen(false)}/>}
     {quickProduct && shop.showQuickView && <QuickView key={quickProduct.id} product={quickProduct} close={() => setQuickId(undefined)}
-      add={size => add({ id: quickProduct.id, size, quantity: 1 })} openCart={() => setCartOpen(true)}/>}
+      add={(size, color) => add({ id: quickProduct.id, size, color, quantity: 1 })} openCart={() => setCartOpen(true)}/>}
     {cartOpen && <Modal title={shop.cartTitle + ' (' + count + ')'} close={() => setCartOpen(false)} drawer>
       {cart.length ? <><CartRows products={products} lines={cart} update={update}/><div className="drawer-bottom"><div><strong>Subtotal</strong><strong>{brl(subtotal)}</strong></div><Link to="/carrinho" onClick={() => setCartOpen(false)} className="button primary full">{shop.acceptOrders ? 'Informar entrega e pagamento' : 'Ver sacola'}</Link></div></> :
         <div className="empty"><ShoppingBag size={28}/><h2>Sua sacola está vazia</h2><button className="button secondary" onClick={() => setCartOpen(false)}>Continuar na loja</button></div>}

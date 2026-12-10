@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent } from 'react'
 import gsap from 'gsap'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Heart, Images, Share2, ShoppingBag, Star, ZoomIn, ZoomOut } from 'lucide-react'
 import { Link } from 'react-router'
-import { brl, describeSize, productPath, sizeText } from '@/store'
+import { brl, describeSize, describeVariant, productPath, sizeText } from '@/store'
 import type { ProductSize } from '@/store'
 import { brandName, useShop } from '@/shop'
 import { Modal, ProductImage } from '@/ui'
@@ -19,6 +19,7 @@ export type SneakerProductHeroProps = {
   description: string
   images: string[]
   sizes: SneakerSize[]
+  colors: string[]
   sizeTitle: string
   price: number
   oldPrice: number | null
@@ -29,9 +30,9 @@ export type SneakerProductHeroProps = {
   related: SneakerVariant[]
   modalities: string[]
   onLikeChange: () => void
-  onAddToCart: (size: ProductSize) => boolean
+  onAddToCart: (size: ProductSize, color?: string) => boolean
   onOpenCart: () => void
-  onBuyNow: (size: ProductSize) => boolean
+  onBuyNow: (size: ProductSize, color?: string) => boolean
 }
 
 function Price({ cents }: { cents: number }) {
@@ -194,20 +195,25 @@ function Gallery({ images, name, initial, close }: { images: string[]; name: str
 }
 
 export default function SneakerProductHero({
-  name, canonicalPath, category, description, images, sizes, sizeTitle, price, oldPrice, inStock, tint, rating, favorites, related, modalities,
+  name, canonicalPath, category, description, images, sizes, colors, sizeTitle, price, oldPrice, inStock, tint, rating, favorites, related, modalities,
   onLikeChange, onAddToCart, onOpenCart, onBuyNow,
 }: SneakerProductHeroProps) {
   const { acceptOrders, showFavorites, showShare } = useShop()
   const [selectedSize, setSelectedSize] = useState<ProductSize>()
+  const [selectedColor, setSelectedColor] = useState<string>()
   const [viewer, setViewer] = useState<number>()
   const [feedback, setFeedback] = useState<'added' | 'unavailable' | 'favorite' | 'removed' | 'shared' | 'share-error'>()
   const timeout = useRef<ReturnType<typeof setTimeout>>(null)
   const sizesField = useRef<HTMLFieldSetElement>(null)
+  const colorsField = useRef<HTMLFieldSetElement>(null)
   const option = sizes.find(size => size.label === selectedSize)
   const displayedPrice = option?.price ?? price
   const displayedRating = option?.rating ?? rating
   const available = inStock && sizes.some(size => size.stock !== 0)
   const selectedAvailable = available && option?.stock !== 0
+  const color = colors.find(value => value === selectedColor)
+  const needsColor = colors.length > 0 && !color
+  const readyToBuy = selectedAvailable && Boolean(option) && !needsColor
 
   useEffect(() => () => { if (timeout.current) clearTimeout(timeout.current) }, [])
 
@@ -228,13 +234,14 @@ export default function SneakerProductHero({
   }
 
   function buyOnMobile() {
-    if (option && selectedAvailable) {
-      if (!onBuyNow(option.label)) notify('unavailable')
+    if (option && readyToBuy) {
+      if (!onBuyNow(option.label, color)) notify('unavailable')
       return
     }
-    const first = sizesField.current?.querySelector<HTMLButtonElement>('button:not([disabled])')
+    const field = option && selectedAvailable ? colorsField.current : sizesField.current
+    const first = field?.querySelector<HTMLButtonElement>('button:not([disabled])')
     first?.focus({ preventScroll: true })
-    sizesField.current?.scrollIntoView({ block: 'center' })
+    field?.scrollIntoView({ block: 'center' })
   }
 
   return (
@@ -271,16 +278,21 @@ export default function SneakerProductHero({
               onClick={() => { setSelectedSize(size.label); setFeedback(undefined) }}>{sizeText(size.label)}</button>)}
           </div>
         </fieldset>
+        {colors.length > 0 && <fieldset className="sneaker-sizes" ref={colorsField}>
+          <legend>Cor</legend>
+          <div>{colors.map(value => <button key={value} type="button" aria-pressed={color === value}
+            disabled={!available} onClick={() => { setSelectedColor(value); setFeedback(undefined) }}>{value}</button>)}</div>
+        </fieldset>}
         <p className="sneaker-stock" data-available={selectedAvailable} role="status">
           {available ? (option?.stock === undefined ? 'Disponível' : (option.stock === 0 ? 'Esgotado · ' : 'Disponível · ') + describeSize(option.label)) : 'Esgotado'}
         </p>
         <div className="sneaker-actions">
-          {acceptOrders && <button type="button" disabled={!selectedAvailable || !option} className="button primary sneaker-buy-now"
-            onClick={() => { if (option && !onBuyNow(option.label)) notify('unavailable') }}>
+          {acceptOrders && <button type="button" disabled={!readyToBuy} className="button primary sneaker-buy-now"
+            onClick={() => { if (option && readyToBuy && !onBuyNow(option.label, color)) notify('unavailable') }}>
             Comprar agora <ArrowRight size={17} aria-hidden="true"/>
           </button>}
-          <button type="button" disabled={!available || !option || option.stock === 0} className={acceptOrders ? 'button secondary' : 'button primary'}
-            onClick={() => { if (option) notify(onAddToCart(option.label) ? 'added' : 'unavailable') }}>
+          <button type="button" disabled={!readyToBuy} className={acceptOrders ? 'button secondary' : 'button primary'}
+            onClick={() => { if (option && readyToBuy) notify(onAddToCart(option.label, color) ? 'added' : 'unavailable') }}>
             {feedback === 'added' ? <Check size={18}/> : <ShoppingBag size={18}/>}
             {feedback === 'added' ? 'Adicionado à sacola' : 'Adicionar à sacola'}
           </button>
@@ -293,7 +305,7 @@ export default function SneakerProductHero({
           </button>}
         </div>
         <div className="sneaker-feedback" role="status">
-          {feedback === 'added' && option && <div className="sneaker-toast"><span>{describeSize(option.label)} na sua sacola.</span><button type="button" className="text-button" onClick={onOpenCart}>Ver sacola</button></div>}
+          {feedback === 'added' && option && <div className="sneaker-toast"><span>{describeVariant({ size: option.label, color })} na sua sacola.</span><button type="button" className="text-button" onClick={onOpenCart}>Ver sacola</button></div>}
           {feedback === 'unavailable' && <p className="error">Confira a quantidade na sua sacola.</p>}
           {feedback === 'favorite' && <p>Salvo nos favoritos.</p>}
           {feedback === 'removed' && <p>Removido dos favoritos.</p>}
@@ -308,7 +320,7 @@ export default function SneakerProductHero({
       </aside>
       {acceptOrders && available && <div className="shop-fixed-cta">
         <button type="button" className="button primary full" onClick={buyOnMobile}><ShoppingBag size={18} aria-hidden="true"/>
-          {option && selectedAvailable ? 'Comprar agora' : 'Escolher ' + (sizeTitle === 'Tamanho' ? 'tamanho' : 'numeração')}</button>
+          {readyToBuy ? 'Comprar agora' : option && selectedAvailable ? 'Escolher cor' : 'Escolher ' + (sizeTitle === 'Tamanho' ? 'tamanho' : 'numeração')}</button>
       </div>}
       {viewer !== undefined && images[viewer] && <Gallery images={images} name={name} initial={viewer} close={() => setViewer(undefined)}/>}
     </section>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Eye, Search, ShoppingBag } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
-import { brl, catalogLink, departmentLabel, normalize, productPath, productSizes, sizeText } from '@/store'
+import { brl, catalogLink, departmentLabel, normalize, productColors, productPath, productSizes, sizeText } from '@/store'
 import type { ProductSize, StoreProduct } from '@/store'
 import { Modal, ProductImage } from '@/ui'
 import { useShop } from '@/shop'
@@ -47,9 +47,12 @@ export function QuickViewButton({ product, open }: { product: StoreProduct; open
 }
 
 export function QuickView({ product, close, add, openCart }: {
-  product: StoreProduct; close: () => void; add: (size: ProductSize) => boolean; openCart: () => void;
+  product: StoreProduct; close: () => void; add: (size: ProductSize, color?: string) => boolean; openCart: () => void;
 }) {
   const [size, setSize] = useState<ProductSize>()
+  const [selectedColor, setColor] = useState<string>()
+  const colors = productColors(product)
+  const color = colors.find(option => option === selectedColor)
   const [notice, setNotice] = useState('')
   return <Modal title="Visualização rápida" close={close} className="quick-dialog">
     <div className="quick-grid">
@@ -63,9 +66,14 @@ export function QuickView({ product, close, add, openCart }: {
           <div>{productSizes(product).map(option => <button type="button" key={option} aria-label={'Tamanho ' + sizeText(option)}
             aria-pressed={option === size} onClick={() => { setSize(option); setNotice('') }}>{sizeText(option)}</button>)}</div>
         </fieldset> : <p className="inline-note">Produto esgotado.</p>}
-        <button className="button primary full" disabled={!size || !product.in_stock} onClick={() => {
+        {product.in_stock && colors.length > 0 && <fieldset className="sneaker-sizes quick-sizes">
+          <legend>Cor</legend>
+          <div>{colors.map(option => <button key={option} type="button" aria-pressed={option === color}
+            onClick={() => { setColor(option); setNotice('') }}>{option}</button>)}</div>
+        </fieldset>}
+        <button className="button primary full" disabled={!size || !product.in_stock || (colors.length > 0 && !color)} onClick={() => {
           if (!size) return
-          if (add(size)) { close(); openCart() }
+          if (add(size, color)) { close(); openCart() }
           else setNotice('Confira a quantidade na sua sacola.')
         }}><ShoppingBag size={18}/> Adicionar à sacola</button>
         {notice && <p className="error" role="status">{notice}</p>}

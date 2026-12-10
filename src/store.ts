@@ -8,11 +8,11 @@ export type ProductKind = typeof departments[number]['kind']
 export type ProductSize = number | string
 export type Product = {
   id: string; name: string; description: string; category: string; kind: ProductKind; modalities: string[]; brand_id: string | null;
-  price: number | null; old_price: number | null; images: string[]; sizes: number[]; clothing_sizes: string[];
+  price: number | null; old_price: number | null; images: string[]; sizes: number[]; clothing_sizes: string[]; clothing_colors: string[];
   stock: number; tags: string[]; active: boolean; featured: boolean; position: number;
 }
 export type StoreProduct = Omit<Product, 'stock' | 'active' | 'position' | 'price'> & { price: number; in_stock: boolean }
-export type Line = { id: string; size: ProductSize; quantity: number }
+export type Line = { id: string; size: ProductSize; color?: string; quantity: number }
 export type Customer = { name: string; phone: string; street: string; number: string; district: string; city: string; cep: string; complement: string }
 export type QuoteLine = Line & { name: string; price: number; photo: string | null }
 export type Quote = { items: QuoteLine[]; subtotal: number; discount: number; total: number }
@@ -29,7 +29,7 @@ export const demoEnabled = import.meta.env.DEV && !url
 export const brl = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
 export const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 export const payments = ['Pix', 'Dinheiro na entrega', 'Cartão', 'Cartão de crédito na entrega', 'Cartão de débito na entrega']
-export const lineKey = (line: Line) => line.id + ':' + JSON.stringify(line.size)
+export const lineKey = (line: Line) => JSON.stringify([line.id, line.size, line.color ?? null])
 export const orderNumber = (id: string) => 'LK-' + id.replaceAll('-', '').slice(0, 10).toUpperCase()
 export const catalogLink = '/#colecao'
 export const departmentLink = (slug: typeof departments[number]['slug']) => '/' + slug + '#colecao'
@@ -51,12 +51,20 @@ export function productPath({ id, name }: Pick<Product, 'id' | 'name'>) {
 export const departmentLabel = (kind: ProductKind) => kind === 'clothing' ? 'Roupas' : 'Calçados'
 export const productSizes = (product: Pick<Product, 'kind' | 'sizes' | 'clothing_sizes'>): ProductSize[] => product.kind === 'clothing' ? product.clothing_sizes : product.sizes
 export const clothingSizePattern = /^[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])?$/
+export const clothingColorPattern = /^[\p{L}\p{N}](?:[\p{L}\p{N} -]{0,30}[\p{L}\p{N}])?$/u
+export const productColors = (product: StoreProduct) => product.clothing_colors ?? []
+export function lineAvailable(product: StoreProduct, line: Line) {
+  const colors = productColors(product)
+  return product.in_stock && productSizes(product).includes(line.size) &&
+    (colors.length ? colors.includes(line.color ?? '') : !line.color)
+}
 export const sizeText = (size: ProductSize) => size === 'UNICO' ? 'Único' : String(size)
 export const describeSize = (size: ProductSize) => (typeof size === 'string' ? 'Tamanho ' : 'Numeração ') + sizeText(size)
+export const describeVariant = ({ size, color }: Pick<Line, 'size' | 'color'>) => [describeSize(size), color && 'Cor ' + color].filter(Boolean).join(' · ')
 export const storePhoneLink = (receipt: Receipt, origin: string, delivery?: Delivery) => {
   if (!/^55\d{10,11}$/.test(receipt.phone)) return ''
   const items = receipt.items.flatMap(item => [
-    item.quantity + '× ' + item.name + ' · ' + describeSize(item.size),
+    item.quantity + '× ' + item.name + ' · ' + describeVariant(item),
     new URL(productPath(item), origin).href,
   ])
   const message = ['Olá! Quero confirmar o pedido ' + orderNumber(receipt.id) + '.', '', ...items, '']

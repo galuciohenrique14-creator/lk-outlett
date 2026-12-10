@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import useEmblaCarousel from 'embla-carousel-react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { brl, clothingLineLink, clothingLineOf, clothingLines, departmentLink, departments, normalize, productPath, sizeText } from './store'
@@ -13,12 +14,12 @@ type Props = { products: StoreProduct[]; favorites: string[]; toggle: (id: strin
 
 type Cover = 'main' | 'clothing' | 'christmas'
 
-function Hero({ showHighlights = false, cover = 'main', loopCopy = false }: { showHighlights?: boolean; cover?: Cover; loopCopy?: boolean }) {
+function Hero({ showHighlights = false, cover = 'main' }: { showHighlights?: boolean; cover?: Cover }) {
   const shop = useShop()
   const { search } = useLocation()
-  const Heading = loopCopy ? 'div' : cover === 'main' ? 'h1' : 'h2'
-  const titleId = loopCopy ? undefined : cover === 'main' ? 'hero-title' : 'hero-title-' + cover
-  const mainImage = cover === 'main' && !loopCopy
+  const Heading = cover === 'main' ? 'h1' : 'h2'
+  const titleId = cover === 'main' ? 'hero-title' : 'hero-title-' + cover
+  const mainImage = cover === 'main'
   const legacyPhoto = shop.heroImage === '/media/hero-sneaker.webp'
   const content = {
     main: {
@@ -66,26 +67,23 @@ function collectionProducts(products: StoreProduct[], shop: ShopSettings) {
   })
 }
 
-function slideTo(track: HTMLDivElement | null, position: number, behavior: ScrollBehavior = 'auto') {
-  if (track) track.scrollTo({ left: track.clientWidth * position, behavior })
-}
-
 export function Campaign({ products, motionEnabled }: { products: StoreProduct[]; motionEnabled: boolean }) {
   const shop = useShop()
   const { search } = useLocation()
-  const track = useRef<HTMLDivElement>(null)
-  const activeIndex = useRef(0)
+  const campaign = useRef<HTMLElement>(null)
+  const [viewport, carousel] = useEmblaCarousel({ loop: true, duration: 23, watchFocus: false })
   const [active, setActive] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [visible, setVisible] = useState(false)
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [touching, setTouching] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const highlight = collectionProducts(products, shop)[0]
   const name = brandName(shop)
-  const slides = [{ id: 'cover', label: 'Capa', render: (loopCopy?: boolean) => <Hero showHighlights={Boolean(highlight)} loopCopy={loopCopy}/> }]
-  if (shop.showClothingHero) slides.push({ id: 'clothing', label: 'Roupas', render: loopCopy => <Hero cover="clothing" loopCopy={loopCopy}/> })
-  if (shop.showChristmasHero) slides.push({ id: 'christmas', label: 'Natal', render: loopCopy => <Hero cover="christmas" loopCopy={loopCopy}/> })
+  const slides = [{ id: 'cover', label: 'Capa', render: () => <Hero showHighlights={Boolean(highlight)}/> }]
+  if (shop.showClothingHero) slides.push({ id: 'clothing', label: 'Roupas', render: () => <Hero cover="clothing"/> })
+  if (shop.showChristmasHero) slides.push({ id: 'christmas', label: 'Natal', render: () => <Hero cover="christmas"/> })
 
   if (shop.logo) slides.push({ id: 'brand', label: name, render: () =>
     <div className="hero campaign-brand">
@@ -116,91 +114,76 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
   const last = slides.length - 1
   const looping = last > 0
   const current = Math.min(active, last)
-  const slideOrder = slides.map(slide => slide.id).join(' ')
-
-  useLayoutEffect(() => {
-    const node = track.current
-    if (!node || !looping) {
-      activeIndex.current = 0
-      setActive(0)
-      slideTo(node, 0, 'instant')
-      return
+  useEffect(() => {
+    if (!carousel) return
+    const select = () => setActive(carousel.selectedScrollSnap())
+    const startDrag = () => setDragging(true)
+    const endDrag = () => setDragging(false)
+    select()
+    carousel.on('select', select).on('reInit', select).on('pointerDown', startDrag).on('pointerUp', endDrag)
+    return () => {
+      carousel.off('select', select).off('reInit', select).off('pointerDown', startDrag).off('pointerUp', endDrag)
     }
-    // Positions zero and last + 2 are copies used only for the wrap transition.
-    activeIndex.current = Math.min(activeIndex.current, last)
-    setActive(activeIndex.current)
-    slideTo(node, activeIndex.current + 1, 'instant')
-    if (!('ResizeObserver' in window)) return
-    let width = node.clientWidth
-    const observer = new ResizeObserver(() => {
-      if (node.clientWidth === width) return
-      width = node.clientWidth
-      slideTo(node, activeIndex.current + 1, 'instant')
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [last, looping, slideOrder])
+  }, [carousel])
 
   useEffect(() => {
-    const node = track.current
-    if (!node || !('IntersectionObserver' in window)) return
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.intersectionRatio >= 0.4), { threshold: 0.4 })
+    const node = campaign.current
+    if (!node || !('IntersectionObserver' in window)) {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0 })
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
 
-  const rotating = looping && visible && playing && motionEnabled && !hovered && !focused && !touching
   useEffect(() => {
-    if (!rotating) return
-    const cycle = window.setInterval(() => {
-      if (document.hidden) return
-      slideTo(track.current, activeIndex.current + 2)
-    }, 2000)
-    return () => window.clearInterval(cycle)
-  }, [rotating])
+    const update = () => setPageVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
 
-  function updateSlide(node: HTMLDivElement) {
-    if (!looping || node.clientWidth === 0) return
-    const left = node.scrollLeft
-    const position = Math.max(0, Math.min(last + 2, Math.round(left / node.clientWidth)))
-    const index = (position + last) % slides.length
-    activeIndex.current = index
-    setActive(index)
-    if (left <= 1 || left >= node.scrollWidth - node.clientWidth - 1) {
-      slideTo(node, index + 1, 'instant')
-    }
+  const rotating = looping && visible && pageVisible && playing && motionEnabled && !hovered && !focused && !dragging
+  useEffect(() => {
+    if (!rotating || !carousel) return
+    const cycle = window.setTimeout(() => carousel.scrollNext(), 2000)
+    return () => window.clearTimeout(cycle)
+  }, [carousel, current, rotating])
+
+  function step(direction: -1 | 1) {
+    if (direction === 1) carousel?.scrollNext(!motionEnabled)
+    else carousel?.scrollPrev(!motionEnabled)
   }
 
-  return <section className="campaign" aria-label="Destaques da loja" aria-roledescription={looping ? 'carrossel' : undefined}
+  return <section ref={campaign} className="campaign" aria-label="Destaques da loja" aria-roledescription={looping ? 'carrossel' : undefined}
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
     onPointerLeave={() => setHovered(false)}
-    onFocus={() => setFocused(true)}
+    onPointerDownCapture={() => setFocused(false)}
+    onFocus={event => setFocused(event.target.matches(':focus-visible'))}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
-    <div ref={track} className="campaign-track" tabIndex={looping ? 0 : undefined}
+    <div ref={viewport} className="campaign-track" tabIndex={looping ? 0 : undefined}
       aria-label={looping ? 'Banners, use as setas para navegar' : undefined}
-      onPointerDown={event => { if (event.pointerType === 'touch') setTouching(true) }}
-      onPointerUp={() => setTouching(false)}
-      onPointerCancel={() => setTouching(false)}
+      onDragStart={event => event.preventDefault()}
+      onTouchCancel={() => setDragging(false)}
       onKeyDown={event => {
         if (!looping || event.target !== event.currentTarget || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
         event.preventDefault()
-        slideTo(track.current, current + (event.key === 'ArrowRight' ? 2 : 0))
-      }}
-      onScroll={event => updateSlide(event.currentTarget)}>
-      {looping && <div className="campaign-slide" aria-hidden="true" inert>{slides[last].render(true)}</div>}
-      {slides.map((slide, index) => <div key={slide.id} className="campaign-slide" role="group"
-        aria-label={slide.label + ' · ' + (index + 1) + ' de ' + slides.length} aria-hidden={index !== current || undefined} inert={index !== current}>
-        {slide.render()}
-      </div>)}
-      {looping && <div className="campaign-slide" aria-hidden="true" inert>{slides[0].render(true)}</div>}
+        step(event.key === 'ArrowRight' ? 1 : -1)
+      }}>
+      <div className="campaign-slides">
+        {slides.map((slide, index) => <div key={slide.id} className="campaign-slide" role="group"
+          aria-label={slide.label + ' · ' + (index + 1) + ' de ' + slides.length} aria-hidden={index !== current || undefined} inert={index !== current}>
+          {slide.render()}
+        </div>)}
+      </div>
     </div>
     {looping && <div className="campaign-controls" aria-label="Controles do carrossel">
       {motionEnabled && <button type="button" onClick={() => setPlaying(value => !value)}
         aria-label={playing ? 'Pausar carrossel' : 'Reproduzir carrossel'}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>}
-      <button type="button" aria-label="Banner anterior" onClick={() => slideTo(track.current, current)}><ChevronLeft size={20}/></button>
+      <button type="button" aria-label="Banner anterior" onClick={() => step(-1)}><ChevronLeft size={20}/></button>
       {slides.map((slide, index) => <button type="button" className="campaign-dot" key={slide.id} aria-label={'Mostrar banner ' + slide.label}
-        aria-pressed={index === current} onClick={() => slideTo(track.current, index + 1)}><span/></button>)}
-      <button type="button" aria-label="Próximo banner" onClick={() => slideTo(track.current, current + 2)}><ChevronRight size={20}/></button>
+        aria-pressed={index === current} onClick={() => carousel?.scrollTo(index, !motionEnabled)}><span/></button>)}
+      <button type="button" aria-label="Próximo banner" onClick={() => step(1)}><ChevronRight size={20}/></button>
       <span className="sr-only" aria-live={rotating ? 'off' : 'polite'}>{slides[current].label}, banner {current + 1} de {slides.length}</span>
     </div>}
   </section>

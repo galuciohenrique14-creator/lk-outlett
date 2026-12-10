@@ -8,6 +8,7 @@ const fields = { name: 120, phone: 11, street: 160, number: 24, district: 96, ci
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 const productId = /^[a-z0-9][a-z0-9-]{0,63}$/
 const couponPattern = /^[A-Z0-9_-]{2,32}$/
+const clothingColorPattern = /^[\p{L}\p{N}](?:[\p{L}\p{N} -]{0,30}[\p{L}\p{N}])?$/u
 const quotas = new Map()
 let quotaResetAt = 0
 
@@ -42,13 +43,16 @@ async function readBody(req, limit) {
 function cleanItems(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 40) throw new StoreError('Confira sua sacola.')
   const lines = items.map(item => {
-    const { id, size, quantity } = item ?? {}
+    const { id, size, color, quantity } = item ?? {}
     const validSize = typeof size === 'string'
       ? /^[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])?$/.test(size) && size === size.trim()
       : Number.isInteger(size) && size >= 33 && size <= 48
     if (typeof id !== 'string' || !productId.test(id) || !validSize
         || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) throw new StoreError('Confira o tamanho e a quantidade.')
-    return { id, size, quantity }
+    if (color !== undefined && (typeof color !== 'string' || color !== color.trim() || !clothingColorPattern.test(color))) {
+      throw new StoreError('Confira a cor do produto.')
+    }
+    return { id, size, color, quantity }
   })
   if (lines.reduce((sum, item) => sum + item.quantity, 0) > 120) throw new StoreError('Limite de 120 unidades por pedido.')
   return lines
@@ -117,7 +121,7 @@ async function databaseCall(env, local, action, args) {
 }
 
 const productFields = ['id','name','description','category','modalities','price','old_price','images','sizes','stock','tags','active','featured','position']
-const optionalProductFields = ['brand_id','kind','clothing_sizes']
+const optionalProductFields = ['brand_id','kind','clothing_sizes','clothing_colors']
 const shopSQL = 'select revision, content from lk_shop_settings where id = 1'
 const contactSQL = 'select whatsapp from lk_shop_contact where id = 1'
 

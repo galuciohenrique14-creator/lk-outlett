@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { LockKeyhole, Plus, Trash2, Upload } from 'lucide-react'
+import { Footprints, LockKeyhole, Plus, Shirt, Trash2, Upload } from 'lucide-react'
 import { Link } from 'react-router'
 import { AdminSettings } from './admin-settings'
 import { uploadStoreImage, validMedia } from './admin-media'
 import { loadShopAdmin, saveShopAdmin, shopDefaults } from './shop'
 import type { ShopConfig, StorefrontBrand } from './shop'
-import { brl, clothingSizePattern, departmentLabel, departments, demoEnabled, describeSize, lineKey, normalize, orderNumber, storeRequest, supabase } from './store'
+import { brl, clothingColorPattern, clothingSizePattern, departmentLabel, departments, demoEnabled, describeVariant, lineKey, normalize, orderNumber, storeRequest, supabase } from './store'
 import type { Coupon, Order, Product, ProductKind } from './store'
 import { Modal, ProductImage } from './ui'
 
@@ -20,7 +20,7 @@ const standardShoeSizes = [36,37,38,39,40,41,42,43]
 const blankProduct = (kind: ProductKind): Product => ({
   id: 'lk-' + crypto.randomUUID().slice(0, 12), kind, name: '', description: '',
   category: '', brand_id: null, modalities: [], images: [], sizes: kind === 'footwear' ? standardShoeSizes : [],
-  clothing_sizes: [], stock: 0, price: null, old_price: null, active: true, featured: false, position: 1000, tags: [],
+  clothing_sizes: [], clothing_colors: [], stock: 0, price: null, old_price: null, active: true, featured: false, position: 1000, tags: [],
 })
 
 async function getAdminData() {
@@ -43,7 +43,7 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
   const [shop, setShop] = useState<ShopConfig>()
   const [tab, setTab] = useState<Area>('Visão geral')
   const [search, setSearch] = useState('')
-  const [department, setDepartment] = useState<ProductKind | ''>('')
+  const [department, setDepartment] = useState<ProductKind>('clothing')
   const [product, setProduct] = useState<Product>()
   const [productToRemove, setProductToRemove] = useState<Product>()
   const [order, setOrder] = useState<Order>()
@@ -55,7 +55,9 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
   const [busy, setBusy] = useState(false)
   const allowed = session?.user.app_metadata.lk_admin === true || (demoEnabled && localOpen)
   const listedProducts = tab === 'Produtos' && data ? data.products.filter(p =>
-    (!department || p.kind === department) && normalize(p.name + ' ' + p.category).includes(normalize(search.trim()))) : []
+    p.kind === department && normalize(p.name + ' ' + p.category).includes(normalize(search.trim()))) : []
+  const departmentName = departmentLabel(department)
+  const newProductLabel = department === 'clothing' ? 'Cadastrar roupa' : 'Cadastrar calçado'
 
   useEffect(() => {
     if (!supabase) return
@@ -199,22 +201,26 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
         : <p role="status">Carregando configurações...</p>
     ) : !data ? <p role="status">Carregando painel...</p> :
       tab === 'Visão geral' ? <AdminOverview data={data} shop={shop} select={setTab}/> :
-      tab === 'Produtos' ? <section className="panel admin-panel">
-        <div className="section-title admin-product-controls">
-          <div className="admin-product-filters">
-            <label className="admin-search">Buscar no catálogo<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
-            <label className="admin-search">Departamento<select value={department} onChange={e => setDepartment(e.target.value as ProductKind | '')}>
-              <option value="">Todos</option>{departments.map(({ kind, label }) => <option value={kind} key={kind}>{label}</option>)}
-            </select></label>
-          </div>
-          <button className="button primary" onClick={() => setProduct(blankProduct(department || 'footwear'))}><Plus size={17}/> Novo produto</button>
+      tab === 'Produtos' ? <section className="panel admin-panel" aria-labelledby="admin-department">
+        <div className="pills admin-departments" role="group" aria-label="Departamentos do catálogo">
+          {departments.map(({ kind, label }) => {
+            const Icon = kind === 'clothing' ? Shirt : Footprints
+            return <button key={kind} type="button" aria-pressed={department === kind} onClick={() => {
+              setDepartment(kind); setSearch(''); setNotice('')
+            }}><Icon size={17} aria-hidden="true"/> {label} <span>{data.products.filter(item => item.kind === kind).length}</span></button>
+          })}
         </div>
-        {listedProducts.length ? <div className="admin-scroll"><table><thead><tr><th>Produto</th><th>Departamento</th><th>Preço</th><th>Estoque</th><th>Ordem</th><th>Status</th><th>Ação</th></tr></thead><tbody>
-          {listedProducts.map(p => <tr key={p.id}><td><span className="table-product"><ProductImage path={p.images[0]} name=""/>{p.name}</span></td><td>{departmentLabel(p.kind)} · {p.category}</td><td>{p.price === null ? 'A definir' : brl(p.price)}</td><td>{p.stock}</td><td>{p.active ? 'Publicado' : 'Rascunho'}{p.featured && ' · Destaque'}</td><td><div className="admin-product-actions">
-            <button className="text-button" onClick={() => setProduct(p)}>Editar</button>
+        <div className="section-title admin-product-controls">
+          <h2 id="admin-department">{departmentName}</h2>
+          <button className="button primary" onClick={() => { setNotice(''); setProduct(blankProduct(department)) }}><Plus size={17}/> {newProductLabel}</button>
+        </div>
+        <label className="admin-search admin-catalog-search">Buscar em {departmentName.toLocaleLowerCase('pt-BR')}<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        {listedProducts.length ? <div className="admin-scroll"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+          {listedProducts.map(p => <tr key={p.id}><td><span className="table-product"><ProductImage path={p.images[0]} name=""/>{p.name}</span></td><td>{p.category}</td><td>{p.price === null ? 'A definir' : brl(p.price)}</td><td>{p.stock}</td><td>{p.active ? 'Publicado' : 'Rascunho'}{p.featured && ' · Destaque'}</td><td><div className="admin-product-actions">
+            <button className="text-button" aria-label={'Editar ' + p.name} onClick={() => { setNotice(''); setProduct(p) }}>Editar</button>
             <button className="text-button" aria-label={'Excluir ' + p.name} onClick={() => { setNotice(''); setProductToRemove(p) }}><Trash2 size={15} aria-hidden="true"/> Excluir</button>
           </div></td></tr>)}
-        </tbody></table></div> : <p role="status">Nenhum produto encontrado.</p>}
+        </tbody></table></div> : <p role="status">{search.trim() ? 'Nenhum produto encontrado.' : department === 'clothing' ? 'Nenhuma roupa cadastrada.' : 'Nenhum calçado cadastrado.'}</p>}
       </section> : tab === 'Pedidos' ? <section className="panel admin-panel">
         <h2>Pedidos recentes</h2>
         {!data.orders.length ? <p>Nenhum pedido registrado.</p> : <div className="admin-scroll"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Total</th><th>Status</th><th>Ação</th></tr></thead><tbody>
@@ -226,15 +232,18 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
           {data.coupons.map(c => <tr key={c.code}><td>{c.code}</td><td>{c.discount_percent}%</td><td>{c.active ? 'Ativo' : 'Desativado'}</td><td><button className="text-button" onClick={() => setCoupon(c)}>Editar</button></td></tr>)}
         </tbody></table></div>}
       </section>}
-    {product && <Modal title={product.name || 'Novo produto'} close={closeEditor}><ProductEdit product={product} brands={shop?.settings.storefrontBrands ?? shopDefaults.storefrontBrands} busy={busy} notice={notice} submit={(item) => save(async () => {
+    {product && <Modal title={product.name || newProductLabel} close={closeEditor}><ProductEdit product={product} brands={shop?.settings.storefrontBrands ?? shopDefaults.storefrontBrands} busy={busy} notice={notice} submit={(item) => save(async () => {
       if (!supabase) return storeRequest({ action: 'demo-admin-product', product: item })
       const products = supabase.from('lk_products')
       const query = product.name ? products.update(item).eq('id', item.id).is('archived_at', null) : products.insert(item)
       const { data: saved, error } = await query.select('id').maybeSingle()
-      if (error?.code === '23514') throw new Error('Confira o preço, o estoque e os tamanhos informados.')
+      if (error?.code === '23514') throw new Error('Confira o preço, o estoque, os tamanhos e as cores informados.')
       if (error) throw new Error(error.message)
       if (!saved) throw new Error('O produto saiu da lista. Reabra o painel para atualizá-la.')
-    }, closeEditor, item.active ? 'Produto publicado na vitrine.' : 'Rascunho salvo.')}/></Modal>}
+    }, () => {
+      if (department !== item.kind) { setDepartment(item.kind); setSearch('') }
+      closeEditor()
+    }, item.active ? 'Produto publicado na vitrine.' : 'Rascunho salvo.')}/></Modal>}
     {productToRemove && <Modal title="Excluir produto" close={closeRemoval}>
       <div className="order-detail">
         <p><strong>{productToRemove.name}</strong> será removido do catálogo e da lista de produtos. Os pedidos existentes ficam disponíveis no histórico.</p>
@@ -255,7 +264,7 @@ export function Admin({ refreshCatalog }: { refreshCatalog: () => void }) {
     {order && <Modal title={orderNumber(order.id)} close={closeEditor}><div className="order-detail">
       <p>{new Date(order.created_at).toLocaleString('pt-BR')} · <strong>{stateLabel[order.status]}</strong></p>
       <p><strong>{order.customer.name}</strong><br/>{order.customer.phone}<br/>{order.customer.street}, {order.customer.number} · {order.customer.district}<br/>{order.customer.city} {order.customer.cep} {order.customer.complement}</p>
-      <ul>{order.items.map(i => <li key={lineKey(i)}>{i.quantity} × {i.name} · {describeSize(i.size)} · {brl(i.price * i.quantity)}</li>)}</ul>
+      <ul>{order.items.map(i => <li key={lineKey(i)}>{i.quantity} × {i.name} · {describeVariant(i)} · {brl(i.price * i.quantity)}</li>)}</ul>
       <p>{order.payment} · <strong>{brl(order.total)}</strong></p>
       {notice && <p role="alert" className="error">{notice}</p>}
       <div className="detail-actions">{statuses[order.status].map(status => <button key={status} disabled={busy} className={'button ' + (status === 'cancelado' ? 'secondary' : 'primary')} onClick={() => save(async () => {
@@ -344,12 +353,17 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     const value = (key: string) => String(form.get(key) ?? '').trim()
     const sizes = clothing ? [] : [...new Set(shoeSizes.trim().split(/[ ,]+/).map(Number))]
     const clothing_sizes = clothing ? readClothingSizes(clothingSizes) : []
+    const colors = clothing ? value('clothing_colors').split(',').map(color => color.normalize('NFC').trim().replace(/\s+/g, ' ')).filter(Boolean) : []
+    const clothing_colors = [...new Map(colors.map(color => [color.toLocaleLowerCase('pt-BR'), color])).values()]
     const price = readPrice(value('price'))
     const active = form.has('active')
     const old = readPrice(value('old_price'))
     const photos = gallery
     if (clothing && ((active && !clothing_sizes.length) || clothing_sizes.length > 20 || clothing_sizes.some(size => !clothingSizePattern.test(size)))) {
       setError('Informe até 20 tamanhos separados por vírgula, como P, M, GG, 42 ou Único.'); return
+    }
+    if (clothing_colors.length > 20 || clothing_colors.some(color => !clothingColorPattern.test(color))) {
+      setError('Informe até 20 cores separadas por vírgula, com até 32 caracteres por cor.'); return
     }
     if (!clothing && (!sizes.length || sizes.some(n => !Number.isInteger(n) || n < 33 || n > 48))) { setError('Informe numerações de 33 a 48 separadas por vírgula.'); return }
     if (!value('category') || value('name').length < 2) { setError('Preencha o nome e a categoria.'); return }
@@ -358,7 +372,7 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     if (old !== null && (price === null || old <= price)) { setError('Informe o preço de venda e um preço anterior maior.'); return }
     if (photos.some(path => !validMedia(path))) { setError('Use arquivos de imagem ou links HTTPS.'); return }
     setError('')
-    submit({ ...product, kind, name: value('name'), description: value('description'), category: value('category'), brand_id: value('brand_id') || null, price, old_price: old, sizes, clothing_sizes,
+    submit({ ...product, kind, name: value('name'), description: value('description'), category: value('category'), brand_id: value('brand_id') || null, price, old_price: old, sizes, clothing_sizes, clothing_colors,
       stock: Number(value('stock')), position: Number(value('position')), images: photos, modalities: clothing ? [] : modalities, active, featured: form.has('featured'),
       tags: value('tags').split(',').map(tag => tag.trim()).filter(Boolean) })
   }
@@ -385,6 +399,11 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     {clothing ? <label>Tamanhos (separados por vírgula)<input name="clothing_sizes" value={clothingSizes}
       onChange={event => setClothingSizes(event.target.value)} placeholder="PP, P, M, G, GG ou 38, 40, 42" maxLength={280} required={published}/></label>
       : <label>Numerações<input name="sizes" value={shoeSizes} onChange={event => setShoeSizes(event.target.value)} required/></label>}
+    {clothing && <div className="admin-color-field">
+      <label>Cores disponíveis (opcional)<input name="clothing_colors" defaultValue={product.clothing_colors?.join(', ')}
+        placeholder="Preto, Azul-marinho, Off-white" maxLength={680} aria-describedby="product-colors-help"/></label>
+      <small id="product-colors-help">Separe as cores por vírgula. O estoque é compartilhado entre as cores.</small>
+    </div>}
     <label className="wide">Descrição<textarea name="description" defaultValue={product.description} rows={2} maxLength={1800}/></label>
     <label className="wide">Tags<input name="tags" defaultValue={product.tags.join(', ')} placeholder={clothing ? 'algodão, branca' : 'futsal, branca'} maxLength={220}/></label>
     <label className="wide">Fotos (uma URL por linha)<textarea value={images} onChange={e => setImages(e.target.value)} rows={2}/></label>
