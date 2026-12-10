@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
 import { instagramHandle, instagramProfile, useShop } from './shop'
+import { FAQ } from './shop-pages'
 import type { StorefrontBrand } from './shop'
 import './storefront-content.css'
 
@@ -58,12 +59,13 @@ function BrandRail({ brands, title }: { brands: StorefrontBrand[]; title: string
   </section>
 }
 
-export function StorefrontContent() {
+export function StorefrontContent({ whatsappReady }: { whatsappReady: boolean }) {
   const shop = useShop()
   const brands = shop.storefrontBrands.filter(brand => brand.visible)
   const profile = instagramProfile(shop.footerInstagram)
   return <>
     {shop.showBrands && brands.length > 0 && <BrandRail brands={brands} title={shop.brandSectionTitle}/>}
+    <FAQ whatsappReady={whatsappReady}/>
     {shop.showInstagram && profile && <section className="instagram-band" id="instagram" aria-label="Instagram da loja" tabIndex={-1}>
       <div className="page-width instagram-band-inner" data-reveal="rise">
         <h2><a href={profile} target="_blank" rel="noopener noreferrer"><Camera size={26} aria-hidden="true"/> @{instagramHandle(shop.footerInstagram)}</a></h2>
