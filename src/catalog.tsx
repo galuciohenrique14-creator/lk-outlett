@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { brl, clothingLineLink, clothingLineOf, clothingLines, departmentLink, departments, normalize, productPath } from './store'
+import { brl, clothingLineLink, clothingLineOf, clothingLines, departmentLink, departments, normalize, productPath, sizeText } from './store'
 import { matchesProduct, QuickViewButton } from '@/components/ui/store-search'
 import type { StoreProduct } from './store'
 import { ProductImage } from './ui'
@@ -51,7 +51,7 @@ function Hero({ showHighlights = false, cover = 'main', loopCopy = false }: { sh
     <div className="hero-copy" data-reveal="rise">
       <Heading className="hero-heading" id={titleId}>{content.title}{content.emphasis && <><br/><em>{content.emphasis}</em></>}</Heading>
       {content.description && <p>{content.description}</p>}
-      <div className="hero-actions"><span data-magnetic><Link className="button primary hero-cta" to={content.destination}>{content.button}</Link></span>
+      <div className="hero-actions"><span data-magnetic><Link className="button primary hero-cta" to={content.destination}>{content.button}{cover === 'main' && <ArrowRight size={18} aria-hidden="true"/>}</Link></span>
         {showHighlights && <Link className="hero-feature-link" to={{ search, hash: '#destaques' }}>{shop.collectionTitle || 'Veja de perto'}</Link>}
       </div>
     </div>
@@ -218,7 +218,7 @@ export function ServiceStrip() {
 const categoryPhotos = {
   camisas: { path: '/media/catalogo/polo-canelada-gola-aberta.jpg', alt: 'Camisas polo caneladas em tons neutros' },
   calcas: { path: '/media/categorias/calcas.webp', alt: 'Calças jeans azuis dobradas' },
-  bermudas: { path: '/media/categorias/bermudas.webp', alt: 'Bermuda cargo em tom cáqui' },
+  bermudas: { path: '/media/catalogo/referencias/bermuda-casual-bege.webp', alt: 'Bermuda bege em uma composição de verão' },
 }
 
 export function ClothingCategories({ products, loading }: { products: StoreProduct[]; loading: boolean }) {
@@ -230,7 +230,7 @@ export function ClothingCategories({ products, loading }: { products: StoreProdu
       const sample = items.find(product => product.in_stock && product.images[0]) ?? items.find(product => product.images[0])
       const photo = sample ? { path: sample.images[0], alt: sample.name } : categoryPhotos[slug]
       return <Link className="clothing-category" data-line={slug} to={clothingLineLink(slug)} key={slug} data-reveal="scale">
-        <img src={photo.path} alt={photo.alt} loading="lazy" decoding="async"/>
+        <div className="clothing-category-media"><img src={photo.path} alt={photo.alt} loading="lazy" decoding="async"/></div>
         <div className="clothing-category-copy">
           <div><h3>{label}</h3>{!loading && !items.length && <small>Sem peças publicadas</small>}</div>
           <span aria-hidden="true"><ArrowRight size={21}/></span>
@@ -245,7 +245,7 @@ export function ProductCard({ product, favorite, toggle, openQuick }: { product:
   const brand = storefrontBrands.find(item => item.id === product.brand_id && item.visible)
   const link = productPath(product)
   const previousPrice = product.old_price
-  return <article className="product-card" data-available={product.in_stock} data-reveal="scale" data-tilt>
+  return <article className="product-card" data-kind={product.kind} data-available={product.in_stock} data-reveal="scale" data-tilt>
     <div className="product-media">
       <Link to={link} tabIndex={-1} aria-hidden="true"><ProductImage path={product.images[0]} name={product.name} /></Link>
       {!product.in_stock ? <span className="product-label sold-out">Esgotado</span> : product.featured && <span className="product-label">Destaque</span>}
@@ -256,6 +256,10 @@ export function ProductCard({ product, favorite, toggle, openQuick }: { product:
       <small className="product-category">{[brand?.name, product.modalities.length ? product.modalities.join(' · ') : product.category].filter(Boolean).join(' · ')}</small>
       <h3><Link to={link}>{product.name}</Link></h3>
       <div className="price"><strong>{brl(product.price)}</strong>{previousPrice !== null && previousPrice > product.price && <del>{brl(previousPrice)}</del>}</div>
+      {product.kind === 'clothing' && product.clothing_sizes.length > 0 && <ul className="catalog-size-list" aria-label="Tamanhos do modelo">
+        {product.clothing_sizes.slice(0, 5).map(size => <li key={size}>{sizeText(size)}</li>)}
+        {product.clothing_sizes.length > 5 && <li>+{product.clothing_sizes.length - 5}</li>}
+      </ul>}
       <Link to={link} className="product-link">
         <span>{product.in_stock ? (product.kind === 'clothing' ? 'Escolher tamanho' : 'Escolher numeração') : 'Ver produto'}</span>
         <ArrowRight size={17} aria-hidden="true"/>
@@ -321,7 +325,7 @@ export function Catalog({ products, favorites, toggle, openQuick, loading, pageH
     return result
   }, [departmentProducts, modality, categoryFilter, search, minimum, maximum, sort, selectedBrand, shop.showPriceFilter, shop.storefrontBrands])
 
-  return <section id="colecao" className="catalog page-width" tabIndex={-1} data-reveal-group>
+  return <section id="colecao" className="catalog page-width" data-department={department} tabIndex={-1} data-reveal-group>
     <div className="catalog-heading" data-reveal="rise">
       <div>{shop.catalogEyebrow && <p className="eyebrow"><i/>{shop.catalogEyebrow}</p>}<Heading>{line?.label ?? (department === 'footwear' ? 'Calçados' : pathnameDepartment?.label ?? shop.catalogTitle)}<span>.</span></Heading></div>
       <div className="pills" aria-label="Departamento">

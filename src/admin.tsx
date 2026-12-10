@@ -348,7 +348,7 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     const active = form.has('active')
     const old = readPrice(value('old_price'))
     const photos = gallery
-    if (clothing && (!clothing_sizes.length || clothing_sizes.length > 20 || clothing_sizes.some(size => !clothingSizePattern.test(size)))) {
+    if (clothing && ((active && !clothing_sizes.length) || clothing_sizes.length > 20 || clothing_sizes.some(size => !clothingSizePattern.test(size)))) {
       setError('Informe até 20 tamanhos separados por vírgula, como P, M, GG, 42 ou Único.'); return
     }
     if (!clothing && (!sizes.length || sizes.some(n => !Number.isInteger(n) || n < 33 || n > 48))) { setError('Informe numerações de 33 a 48 separadas por vírgula.'); return }
@@ -383,7 +383,7 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
     <label>Estoque<input name="stock" type="number" min="0" max="100000" defaultValue={product.stock} required/></label>
     <label>Ordem na vitrine<input name="position" type="number" min="0" max="100000" defaultValue={product.position} required/></label>
     {clothing ? <label>Tamanhos (separados por vírgula)<input name="clothing_sizes" value={clothingSizes}
-      onChange={event => setClothingSizes(event.target.value)} placeholder="PP, P, M, G, GG" maxLength={280} required/></label>
+      onChange={event => setClothingSizes(event.target.value)} placeholder="PP, P, M, G, GG ou 38, 40, 42" maxLength={280} required={published}/></label>
       : <label>Numerações<input name="sizes" value={shoeSizes} onChange={event => setShoeSizes(event.target.value)} required/></label>}
     <label className="wide">Descrição<textarea name="description" defaultValue={product.description} rows={2} maxLength={1800}/></label>
     <label className="wide">Tags<input name="tags" defaultValue={product.tags.join(', ')} placeholder={clothing ? 'algodão, branca' : 'futsal, branca'} maxLength={220}/></label>
