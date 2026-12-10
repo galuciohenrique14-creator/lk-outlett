@@ -42,8 +42,8 @@ svg{flex:none}
 .hero-wordmark{position:absolute;top:4.5%;left:50%;transform:translateX(-50%) scaleX(1.07);white-space:nowrap;font:900 clamp(9rem,19.5vw,19rem)/.94 var(--display);letter-spacing:-.027em;color:#dcd8c8;background:linear-gradient(#f6eee0 14%,#b8ad98 78%,#776e62 100%);background-clip:text;-webkit-text-fill-color:transparent;z-index:-1;user-select:none}
 .hero-shoe{position:absolute;width:min(60vw,900px);max-width:none;left:63%;top:53%;transform:translate(-50%,-37%);filter:drop-shadow(0 30px 23px #000b) drop-shadow(0 0 36px #39362c80);z-index:-1;pointer-events:none}
 .hero-copy{position:absolute;z-index:1;left:max(52px,calc((100% - 1320px) / 2));bottom:53px;max-width:360px}
-.hero-copy h1{font:900 clamp(3.2rem,5.1vw,5.8rem)/.83 var(--display);letter-spacing:-.018em}
-.hero-copy h1 em{font-style:normal;color:var(--accent)}
+.hero-copy .hero-heading{font:900 clamp(3.2rem,5.1vw,5.8rem)/.83 var(--display);letter-spacing:-.018em}
+.hero-copy .hero-heading em{font-style:normal;color:var(--accent)}
 .hero-copy p{color:#d7d5c8;font-size:.96rem;line-height:1.45;margin:18px 0 24px}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:.92rem;line-height:1.2;border:1px solid transparent;border-radius:5px;padding:13px 18px;min-height:45px;text-align:center}
 .button.primary{background:var(--accent-action);color:var(--accent-on-action);border-color:var(--accent-action)}
@@ -213,7 +213,7 @@ th{color:var(--muted)}.table-product{display:flex;align-items:center;gap:7px}.ta
   .hero-wordmark{font-size:22.2vw;left:50%;top:15%;transform:translateX(-50%) scaleX(1.035)}
   .hero-shoe{width:min(92vw,515px);left:52%;top:39%;transform:translate(-50%,-32%);filter:drop-shadow(0 16px 16px #000a)}
   .hero-copy{left:16px;bottom:25px}
-  .hero-copy h1{font-size:clamp(2.5rem,10vw,3.7rem)}
+  .hero-copy .hero-heading{font-size:clamp(2.5rem,10vw,3.7rem)}
   .hero-copy p{font-size:.88rem;margin:11px 0 13px}
   .hero-cta{min-width:0;min-height:40px;padding:10px 13px;font-size:.85rem}
   .desktop-br{display:none}
@@ -249,7 +249,7 @@ th{color:var(--muted)}.table-product{display:flex;align-items:center;gap:7px}.ta
 }
 
 .brand-image{display:block;width:auto;height:45px;max-width:170px;object-fit:contain}
-.hero-top,.hero-copy h1,.hero-wordmark{text-transform:uppercase}
+.hero-top,.hero-copy .hero-heading,.hero-wordmark{text-transform:uppercase}
 .hero-copy{overflow-wrap:anywhere}
 .hero-copy p{white-space:pre-line}
 .admin-header-actions{display:flex;flex-wrap:wrap;gap:8px}

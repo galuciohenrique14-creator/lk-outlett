@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { brl, departments, normalize } from './store'
+import { brl, departmentLink, departments, normalize } from './store'
 import { matchesProduct, QuickViewButton } from '@/components/ui/store-search'
 import type { StoreProduct } from './store'
 import { ProductImage } from './ui'
@@ -11,22 +11,44 @@ import { InteractiveHoverLinks } from '@/components/ui/interactive-hover-links'
 
 type Props = { products: StoreProduct[]; favorites: string[]; toggle: (id: string) => void; openQuick: (id: string) => void; loading: boolean }
 
-function Hero({ showHighlights }: { showHighlights: boolean }) {
+type Cover = 'footwear' | 'clothing' | 'christmas'
+
+function Hero({ showHighlights = false, cover = 'footwear' }: { showHighlights?: boolean; cover?: Cover }) {
   const shop = useShop()
   const { search } = useLocation()
-  return <section className="hero" aria-labelledby="hero-title" data-reveal-group>
+  const Heading = cover === 'footwear' ? 'h1' : 'h2'
+  const titleId = cover === 'footwear' ? 'hero-title' : 'hero-title-' + cover
+  const content = {
+    footwear: {
+      left: shop.heroTopLeft, right: shop.heroTopRight, title: shop.heroTitle, emphasis: shop.heroEmphasis,
+      description: shop.heroDescription, image: shop.heroImage, alt: shop.heroAlt,
+      button: shop.heroButton, destination: { search, hash: '#colecao' },
+    },
+    clothing: {
+      left: 'Coleção de roupas', right: shop.heroTopRight, title: 'Vista seu', emphasis: 'estilo.',
+      description: 'Polos caneladas para o dia a dia.', image: shop.clothingHeroImage, alt: 'Camisa polo canelada',
+      button: 'Ver roupas', destination: departmentLink('roupas'),
+    },
+    christmas: {
+      left: 'Natal LK OUTLET', right: 'Fim de ano', title: shop.christmasHeroTitle, emphasis: shop.christmasHeroEmphasis,
+      description: shop.christmasHeroDescription, image: shop.christmasHeroImage, alt: 'Camisa polo da vitrine de Natal',
+      button: 'Ver roupas', destination: departmentLink('roupas'),
+    },
+  }[cover]
+  return <section className="hero" data-cover={cover} aria-labelledby={titleId} data-reveal-group>
     <div className="hero-grain" aria-hidden="true" /><div className="hero-field" aria-hidden="true"/>
     <div className="hero-top" data-reveal="fade">
-      <span>{shop.heroTopLeft && <><i />{shop.heroTopLeft}</>}</span>
+      <span>{content.left && <><i />{content.left}</>}</span>
       {shop.logo && <img className="hero-emblem" data-round={shop.logo === shopDefaults.logo} src={shop.logo} alt="" />}
-      <span>{shop.heroTopRight}</span>
+      <span>{content.right}</span>
     </div>
     <div className="hero-wordmark" aria-hidden="true" data-reveal="rise" style={{ scale: Math.min(1, 10 / Math.max(1, shop.heroWordmark.length)) + ' 1' }}>{shop.heroWordmark}</div>
-    {shop.heroImage && <img className="hero-shoe" data-reveal="from-right" src={shop.heroImage} alt={shop.heroAlt} fetchPriority="high" />}
+    {content.image && <img className="hero-shoe" data-reveal="from-right" src={content.image} alt={content.alt}
+      fetchPriority={cover === 'footwear' ? 'high' : 'low'} decoding={cover === 'footwear' ? undefined : 'async'} />}
     <div className="hero-copy" data-reveal="rise">
-      <h1 id="hero-title">{shop.heroTitle}{shop.heroEmphasis && <><br/><em>{shop.heroEmphasis}</em></>}</h1>
-      {shop.heroDescription && <p>{shop.heroDescription}</p>}
-      <div className="hero-actions"><span data-magnetic><Link className="button primary hero-cta" to={{ search, hash: '#colecao' }}>{shop.heroButton}</Link></span>
+      <Heading className="hero-heading" id={titleId}>{content.title}{content.emphasis && <><br/><em>{content.emphasis}</em></>}</Heading>
+      {content.description && <p>{content.description}</p>}
+      <div className="hero-actions"><span data-magnetic><Link className="button primary hero-cta" to={content.destination}>{content.button}</Link></span>
         {showHighlights && <Link className="hero-feature-link" to={{ search, hash: '#destaques' }}>{shop.collectionTitle || 'Veja de perto'}</Link>}
       </div>
     </div>
@@ -58,6 +80,8 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
   const highlight = collectionProducts(products, shop)[0]
   const name = brandName(shop)
   const slides = [{ id: 'cover', label: 'Capa', content: <Hero showHighlights={Boolean(highlight)}/> }]
+  if (shop.showClothingHero) slides.push({ id: 'clothing', label: 'Roupas', content: <Hero cover="clothing"/> })
+  if (shop.showChristmasHero) slides.push({ id: 'christmas', label: 'Natal', content: <Hero cover="christmas"/> })
 
   if (shop.logo) slides.push({ id: 'brand', label: name, content:
     <div className="hero campaign-brand">
@@ -104,7 +128,7 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
       if (current === 0) direction.current = 1
       if (current === last) direction.current = -1
       slideTo(track.current, current + direction.current)
-    }, 8500)
+    }, 4200)
     return () => window.clearInterval(cycle)
   }, [current, last, rotating])
 

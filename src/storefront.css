@@ -83,9 +83,14 @@ body { color: var(--ink); background: var(--paper); }
   background-image: linear-gradient(#fff 14%, #d2d2db 51%, #797983 87%);
 }
 .hero-shoe { width: min(60vw, 900px); left: 63.5%; top: auto; bottom: 20px; transform: translateX(-50%); filter: drop-shadow(0 32px 29px #000d) drop-shadow(0 0 27px #b0a47526); }
+.hero:is([data-cover="clothing"], [data-cover="christmas"]) .hero-shoe {
+  width: min(58vw, 740px); height: min(76%, 500px); left: 65%; top: auto; bottom: 22px;
+  object-fit: contain; transform: translateX(-50%);
+}
+.hero[data-cover="christmas"] .hero-heading em { color: #f2debb; }
 .hero-copy { bottom: 45px; max-width: min(375px, 39%); }
-.hero-copy h1 { font-size: clamp(3.65rem, 5.4vw, 6.75rem); letter-spacing: -.028em; }
-.hero-copy h1 em { color: var(--accent-on-dark); }
+.hero-copy .hero-heading { font-size: clamp(3.65rem, 5.4vw, 6.75rem); letter-spacing: -.028em; }
+.hero-copy .hero-heading em { color: var(--accent-on-dark); }
 .hero-copy p { color: #d7dce8; margin: 14px 0 18px; }
 .hero-actions { display: flex; gap: 9px 16px; align-items: center; flex-wrap: wrap; }
 .hero-cta { border-radius: 40px; min-height: 49px; }
@@ -313,8 +318,11 @@ body { color: var(--ink); background: var(--paper); }
   .hero-top span:not(:empty) { padding: 5px 6px; }
   .hero-wordmark { top: 15%; font-size: 22vw; }
   .hero-shoe { width: min(90vw, 520px); left: 52%; top: 38%; }
+  .hero:is([data-cover="clothing"], [data-cover="christmas"]) .hero-shoe {
+    width: min(87vw, 410px); height: 54%; left: 50%; top: 17%; bottom: auto;
+  }
   .hero-copy { max-width: calc(100% - 26px); bottom: 26px; }
-  .hero-copy h1 { font-size: clamp(2.9rem, 12vw, 4.25rem); }
+  .hero-copy .hero-heading { font-size: clamp(2.9rem, 12vw, 4.25rem); }
   .hero-copy p { margin: 9px 0 13px; }
   .hero-cta { min-height: 44px; }
   .hero-actions { gap: 8px 12px; }
@@ -353,7 +361,7 @@ body { color: var(--ink); background: var(--paper); }
   .main-nav { gap: 2px; }
   .main-nav .nav-item { padding-inline: 7px; }
   .main-nav .motion-control svg { display: none; }
-  .hero-copy h1 { font-size: clamp(2.7rem, 12vw, 3.45rem); }
+  .hero-copy .hero-heading { font-size: clamp(2.7rem, 12vw, 3.45rem); }
   .hero-top { font-size: .51rem; }
   .hero { height: 458px; }
 }

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { isIP } from 'node:net'
 import { keyRole } from './keys.mjs'
 
@@ -106,6 +107,9 @@ async function databaseCall(env, local, action, args) {
   })
   const data = await response.json()
   if (!response.ok) {
+    if (data.code === 'P0001' && data.message === 'Limite de pedidos atingido. Tente novamente em alguns minutos.') {
+      throw new StoreError(data.message, 429)
+    }
     if (data.code === 'P0001') throw new StoreError('Não foi possível usar estes dados. Verifique a sacola, o cupom e o pagamento.', 409)
     throw new StoreError('O Supabase não conseguiu concluir a operação.', 502)
   }
@@ -188,6 +192,7 @@ function limitOrders(req, res, env, action) {
     res.setHeader('Retry-After', String(Math.ceil((quotaResetAt - now) / 1_000)))
     throw new StoreError('Aguarde alguns instantes antes de tentar novamente.', 429)
   }
+  return key
 }
 
 export async function handleStore(req, res, env, local, localAdmin) {
@@ -229,7 +234,7 @@ export async function handleStore(req, res, env, local, localAdmin) {
     }
 
     if (body.action !== 'quote' && body.action !== 'checkout') throw new StoreError('Operação inválida.')
-    limitOrders(req, res, env, body.action)
+    const address = limitOrders(req, res, env, body.action)
     const p_items = cleanItems(body.items)
     const p_coupon = typeof body.coupon === 'string' ? body.coupon.trim().toUpperCase() : ''
     if (p_coupon && !couponPattern.test(p_coupon)) throw new StoreError('Cupom inválido.')
@@ -238,9 +243,14 @@ export async function handleStore(req, res, env, local, localAdmin) {
       throw new StoreError('Confira os dados do pedido.')
     }
 
+    const customer = { ...cleanCustomer(body.customer), include_delivery: true }
+    const signingKey = env.LK_STORE_EDGE_TOKEN || env.SUPABASE_SECRET_KEY
+    if (!local && env.VERCEL === '1' && address !== 'unknown' && signingKey) {
+      customer.checkout_rate_key = createHmac('sha256', signingKey).update('lk-checkout:' + address).digest('hex')
+    }
     const receipt = await databaseCall(env, local, 'lk_checkout', {
       p_request_id: body.requestId, p_items, p_coupon,
-      p_customer: { ...cleanCustomer(body.customer), include_delivery: true }, p_payment: body.payment,
+      p_customer: customer, p_payment: body.payment,
     })
     const { whatsapp_enabled, whatsapp_number, ...order } = receipt
     const phone = whatsapp_number ?? env.STORE_WHATSAPP ?? ''

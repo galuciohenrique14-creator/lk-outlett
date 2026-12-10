@@ -128,7 +128,11 @@ export function AdminSettings({ config, area, products, busy, save }: {
       setError('Preencha o título e o texto do botão da capa.')
       return
     }
-    if ([draft.heroImage, draft.logo].some(path => path && !validMedia(path))) {
+    if (draft.showHero && draft.showChristmasHero && !draft.christmasHeroTitle.trim()) {
+      setError('Preencha o título da capa de Natal.')
+      return
+    }
+    if ([draft.heroImage, draft.clothingHeroImage, draft.christmasHeroImage, draft.logo].some(path => path && !validMedia(path))) {
       setError('Use um caminho da loja, um link HTTPS ou envie um arquivo de imagem.')
       return
     }
@@ -205,6 +209,18 @@ export function AdminSettings({ config, area, products, busy, save }: {
           <label className="wide">Descrição da capa<textarea rows={2} value={draft.heroDescription} maxLength={180}
             onChange={event => change('heroDescription', event.target.value)}/></label>
           <MediaField label="Imagem principal da capa" path={draft.heroImage} change={value => change('heroImage', value)} reportUpload={reportUpload}/>
+        </div>
+      </fieldset>
+      <fieldset className="panel admin-settings-group">
+        <legend>Capas de roupas e Natal</legend>
+        {flag('showClothingHero', 'Mostrar capa de roupas')}
+        {flag('showChristmasHero', 'Mostrar capa de Natal')}
+        <div className="form-grid">
+          {field(['christmasHeroTitle', 'Título de Natal', 36])}
+          {field(['christmasHeroEmphasis', 'Linha em destaque no Natal', 36])}
+          {field(['christmasHeroDescription', 'Descrição de Natal', 140])}
+          <MediaField label="Imagem da capa de roupas" path={draft.clothingHeroImage} change={value => change('clothingHeroImage', value)} reportUpload={reportUpload}/>
+          <MediaField label="Imagem da capa de Natal" path={draft.christmasHeroImage} change={value => change('christmasHeroImage', value)} reportUpload={reportUpload}/>
         </div>
       </fieldset>
       <fieldset className="panel admin-settings-group">
