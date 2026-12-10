@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { ArrowRight, Check, ChevronDown, ChevronRight, MessageCircle, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router'
 import { brandName, instagramProfile, useShop } from './shop'
-import { brl, catalogLink, departmentLink, orderNumber, productPath, storePhoneLink } from './store'
+import { brl, catalogLink, clothingLineLink, clothingLineOf, departmentLink, orderNumber, productPath, storePhoneLink } from './store'
 import type { Receipt, StoreProduct } from './store'
 import { ProductImage } from './ui'
 
@@ -31,11 +31,10 @@ export function NotFound({ product = false }: { product?: boolean }) {
 }
 
 const occasions = [
-  { title: 'Para o dia a dia', description: 'Polos e camisetas para combinar com suas peças favoritas.', label: 'Explorar roupas', to: departmentLink('roupas'), matches: (product: StoreProduct) => product.kind === 'clothing' },
-  { title: 'Para jogar na quadra', description: 'Chuteiras de futsal para quem joga em piso de quadra.', label: 'Ver chuteiras de futsal', to: '/calcados?tipo=Futsal#colecao', matches: (product: StoreProduct) => product.modalities.includes('Futsal') },
-  { title: 'Para o society', description: 'Modelos para quem joga no gramado sintético.', label: 'Ver chuteiras society', to: '/calcados?tipo=Society#colecao', matches: (product: StoreProduct) => product.modalities.includes('Society') },
-  { title: 'Para o próximo jogo', description: 'Confira os modelos de chuteira e encontre a sua numeração.', label: 'Explorar calçados', to: departmentLink('calcados'), matches: (product: StoreProduct) => product.kind === 'footwear' },
-  { title: 'Para presentear', description: 'Encontre uma peça que combine com o estilo de quem vai receber.', label: 'Ver o catálogo', to: '/colecao', matches: (product: StoreProduct) => product.featured },
+  { title: 'Para o dia a dia', description: 'Polos e camisetas para combinar com suas peças favoritas.', label: 'Ver camisas', to: clothingLineLink('camisas'), matches: (product: StoreProduct) => clothingLineOf(product) === 'camisas' },
+  { title: 'Para um visual casual', description: 'Escolha uma calça para combinar com camisa lisa ou polo.', label: 'Ver calças', to: clothingLineLink('calcas'), matches: (product: StoreProduct) => clothingLineOf(product) === 'calcas' },
+  { title: 'Para dias quentes', description: 'Combine bermudas com camisetas e polos.', label: 'Ver bermudas', to: clothingLineLink('bermudas'), matches: (product: StoreProduct) => clothingLineOf(product) === 'bermudas' },
+  { title: 'Para presentear', description: 'Encontre uma peça que combine com o estilo de quem vai receber.', label: 'Ver roupas', to: departmentLink('roupas'), matches: (product: StoreProduct) => product.featured },
 ]
 
 export function Cases({ products, standalone = false }: { products: StoreProduct[]; standalone?: boolean }) {
@@ -45,7 +44,7 @@ export function Cases({ products, standalone = false }: { products: StoreProduct
   const cards: (typeof occasions[number] & { product: StoreProduct })[] = []
   for (const entry of occasions) {
     if (cards.length === 3) break
-    const product = products.find(item => item.in_stock && item.images[0] && entry.matches(item)
+    const product = products.find(item => item.kind === 'clothing' && item.in_stock && item.images[0] && entry.matches(item)
       && !cards.some(card => card.product.id === item.id))
     if (product) cards.push({ ...entry, product })
   }
@@ -55,7 +54,7 @@ export function Cases({ products, standalone = false }: { products: StoreProduct
     {standalone && <Breadcrumbs items={[{ label: 'Cases' }]}/>}
     <div className="shop-editorial-heading" data-reveal="rise">
       <Heading id="cases-heading">{shop.caseTitle || 'Escolhas para cada ocasião'}</Heading>
-      <p>Veja exemplos de como escolher peças do catálogo pelo seu estilo ou tipo de jogo.</p>
+      <p>Veja como escolher e combinar peças do catálogo para diferentes ocasiões.</p>
     </div>
     {cards.length ? <div className="shop-case-grid" data-reveal-group>{cards.map(({ title, description, label, to, product }) =>
       <article className="shop-case" key={title} data-reveal="rise">

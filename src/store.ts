@@ -33,6 +33,17 @@ export const lineKey = (line: Line) => line.id + ':' + JSON.stringify(line.size)
 export const orderNumber = (id: string) => 'LK-' + id.replaceAll('-', '').slice(0, 10).toUpperCase()
 export const catalogLink = '/#colecao'
 export const departmentLink = (slug: typeof departments[number]['slug']) => '/' + slug + '#colecao'
+export const clothingLines = [
+  { slug: 'camisas', label: 'Camisas', terms: /\b(?:camisas?|camisetas?|polos?|regatas?|blusas?)\b/ },
+  { slug: 'calcas', label: 'Calças', terms: /\b(?:calcas?|jeans|joggers?)\b/ },
+  { slug: 'bermudas', label: 'Bermudas', terms: /\b(?:bermudas?|shorts?)\b/ },
+] as const
+export type ClothingLine = typeof clothingLines[number]['slug']
+export function clothingLineOf(product: Pick<Product, 'name' | 'category'>) {
+  const match = (value: string) => clothingLines.find(line => line.terms.test(normalize(value)))?.slug
+  return match(product.category) ?? match(product.name)
+}
+export const clothingLineLink = (line: ClothingLine) => '/roupas?linha=' + line + '#colecao'
 export function productPath({ id, name }: Pick<Product, 'id' | 'name'>) {
   const slug = normalize(name).replace(/[^a-z0-9]+/g, '-').slice(0, 76).replace(/^-+|-+$/g, '') || 'detalhes'
   return '/produto/' + encodeURIComponent(id) + '/' + slug

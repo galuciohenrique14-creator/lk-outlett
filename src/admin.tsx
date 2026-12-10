@@ -369,8 +369,10 @@ function ProductEdit({ product, brands, submit, busy, notice }: { product: Produ
       setError('')
     }}>{departments.map(({ kind, label }) => <option key={kind} value={kind}>{label}</option>)}</select></label>
     <label>Nome<input name="name" defaultValue={product.name} required minLength={2} maxLength={120}/></label>
-    <label>Categoria<input name="category" value={category} onChange={event => setCategory(event.target.value)}
+    <label>Categoria<input name="category" value={category} onChange={event => setCategory(event.target.value)} list={clothing ? 'lk-clothing-categories' : undefined}
       placeholder={clothing ? 'Ex. Camisetas, Bermudas, Calças' : 'Ex. Chuteiras, Tênis'} required maxLength={60}/></label>
+    {clothing && <datalist id="lk-clothing-categories">{['Camisas', 'Camisetas', 'Polos', 'Calças', 'Bermudas'].map(item =>
+      <option key={item} value={item}/>)}</datalist>}
     <label>Marca<select name="brand_id" defaultValue={product.brand_id ?? ''}>
       <option value="">Sem marca cadastrada</option>
       {product.brand_id && !brands.some(brand => brand.id === product.brand_id) && <option value={product.brand_id}>Marca removida da vitrine</option>}

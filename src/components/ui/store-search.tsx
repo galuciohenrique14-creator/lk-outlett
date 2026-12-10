@@ -17,7 +17,8 @@ export function StoreSearch({ products, close }: { products: StoreProduct[]; clo
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
-  const filtered = query.trim() ? products.filter(item => matchesProduct(item, query, storefrontBrands.find(brand => brand.visible && brand.id === item.brand_id)?.name)) : products
+  const filtered = query.trim() ? products.filter(item => matchesProduct(item, query, storefrontBrands.find(brand => brand.visible && brand.id === item.brand_id)?.name))
+    : products.filter(item => item.kind === 'clothing')
   const results = filtered.slice(0, 6)
   const catalog = query.trim() ? '/?q=' + encodeURIComponent(query.trim()) + '#colecao' : catalogLink
 

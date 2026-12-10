@@ -28,7 +28,7 @@ const brandFields: TextEntry[] = [
 const heroFields: TextEntry[] = [
   ['heroTopLeft', 'Texto no topo à esquerda', 42],
   ['heroTopRight', 'Texto no topo à direita', 42],
-  ['heroWordmark', 'Nome grande atrás do tênis', 22],
+  ['heroWordmark', 'Nome grande atrás da imagem', 22],
   ['heroTitle', 'Título da capa', 36],
   ['heroEmphasis', 'Linha em destaque', 36],
   ['heroAlt', 'Descrição acessível da imagem', 160],
@@ -232,7 +232,7 @@ export function AdminSettings({ config, area, products, busy, save }: {
       </fieldset>
       <fieldset className="panel admin-settings-group">
         <legend>Capas de roupas e Natal</legend>
-        {flag('showClothingHero', 'Mostrar capa de roupas')}
+        {flag('showClothingHero', 'Mostrar capa extra de roupas')}
         {flag('showChristmasHero', 'Mostrar capa de Natal')}
         <div className="form-grid">
           {field(['christmasHeroTitle', 'Título de Natal', 36])}
@@ -296,7 +296,7 @@ export function AdminSettings({ config, area, products, busy, save }: {
         <div className="form-grid">{[0, 1, 2].map(index => <label key={index}>Produto {index + 1}
           <select value={draft.collectionIds[index] ?? ''} onChange={event => change('collectionIds', [0, 1, 2].map(i => i === index ? event.target.value : draft.collectionIds[i] ?? ''))}>
             <option value="">Não exibir</option>
-            {products.map(product => <option value={product.id} key={product.id}
+            {products.filter(product => product.kind === 'clothing').map(product => <option value={product.id} key={product.id}
               disabled={draft.collectionIds.some((id, i) => i !== index && id === product.id)}>
               {product.name}{product.active && product.images.length ? '' : ' (indisponível na vitrine)'}
             </option>)}

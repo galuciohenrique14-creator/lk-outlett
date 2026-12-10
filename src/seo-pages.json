@@ -1,10 +1,10 @@
 {
   "siteOrigin": "https://lk-outlett.vercel.app",
-  "homeDescription": "Explore roupas, polos e calçados em Breves, Pará. Escolha o tamanho e faça seu pedido na LK OUTLET.",
+  "homeDescription": "Explore camisas, calças e bermudas na LK OUTLET em Breves, Pará. Confira as peças e tamanhos disponíveis.",
   "pages": {
     "/roupas": {
-      "title": "Roupas e camisas polo",
-      "description": "Veja polos, camisetas e roupas da LK OUTLET. Confira as fotos, variações e tamanhos disponíveis."
+      "title": "Camisas, calças e bermudas",
+      "description": "Navegue pelas categorias de camisas, calças e bermudas da LK OUTLET. Confira as peças e os tamanhos disponíveis."
     },
     "/calcados": {
       "title": "Calçados, futsal e society",
@@ -12,7 +12,7 @@
     },
     "/cases": {
       "title": "Cases e escolhas por ocasião",
-      "description": "Veja exemplos de peças da LK OUTLET para o dia a dia, a quadra e o campo de society."
+      "description": "Veja exemplos de como escolher e combinar roupas da LK OUTLET para diferentes ocasiões."
     },
     "/faq": {
       "title": "Perguntas frequentes",
@@ -48,8 +48,8 @@
       "private": true
     },
     "/colecao": {
-      "title": "Catálogo de roupas e calçados",
-      "description": "Navegue pelo catálogo da LK OUTLET e compare roupas, tênis e chuteiras por categoria ou faixa de preço."
+      "title": "Catálogo de moda casual",
+      "description": "Explore as roupas da LK OUTLET por categoria ou preço. Use o filtro Calçados para ver tênis e chuteiras."
     }
   }
 }

@@ -3,10 +3,10 @@ import { ArrowRight, ArrowUp, Banknote, ChevronDown, Clock, CreditCard, External
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { Admin } from './admin'
-import { Campaign, Catalog, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
+import { Campaign, Catalog, ClothingCategories, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
 import { Checkout } from './checkout'
 import { CartRows, ProductDetail } from './product'
-import { brl, catalogLink, departmentLink, departments, lineKey, productSizes, storePhoneLink, supabase } from './store'
+import { brl, catalogLink, clothingLineLink, clothingLines, departmentLink, departments, lineKey, productSizes, storePhoneLink, supabase } from './store'
 import { accents, brandName, instagramProfile, loadStore, shopDefaults, ShopProvider, useShop } from './shop'
 import type { CheckoutReceipt, Line, ProductSize, Receipt, StoreProduct } from './store'
 import { Empty, Modal, usePersistent } from './ui'
@@ -45,6 +45,7 @@ function Header({ count, open, openSearch, motion, toggleMotion, dark, toggleThe
   const params = new URLSearchParams(location.search)
   const currentDepartment = departments.find(item => '/' + item.slug === location.pathname)?.slug ?? params.get('setor')
   const currentCategory = shop.showModalities && currentDepartment !== 'roupas' && params.get('tipo')
+  const currentLine = params.get('linha')
   const atHome = location.pathname === '/'
 
   useEffect(() => {
@@ -75,8 +76,10 @@ function Header({ count, open, openSearch, motion, toggleMotion, dark, toggleThe
             <span className="nav-label">{shop.navCategoriesLabel || 'Categorias'}</span><ChevronDown size={14} aria-hidden="true"/>
           </summary>
           <div className="nav-options">
-            {departments.map(({ slug, label }) => <Link key={slug} to={departmentLink(slug)}
-              aria-current={!currentCategory && currentDepartment === slug ? 'page' : undefined}>{label}</Link>)}
+            <Link to={departmentLink('roupas')} aria-current={currentDepartment === 'roupas' && !currentLine ? 'page' : undefined}>Roupas</Link>
+            {clothingLines.map(({ slug, label }) => <Link key={slug} to={clothingLineLink(slug)}
+              aria-current={currentDepartment === 'roupas' && currentLine === slug ? 'page' : undefined}>{label}</Link>)}
+            <Link to={departmentLink('calcados')} aria-current={!currentCategory && currentDepartment === 'calcados' ? 'page' : undefined}>Calçados</Link>
             {shop.showModalities && ['Futsal', 'Society'].map(category => <Link key={category} to={'/calcados?tipo=' + category + '#colecao'}
               aria-current={currentCategory === category ? 'page' : undefined}>{category}</Link>)}
             <Link to="/cases">Cases</Link>
@@ -346,7 +349,8 @@ function App() {
     <Routes>
       <Route path="/" element={<main>{shop.showHero && <Campaign products={products} motionEnabled={motion.enabled}/>}{shop.showBenefits && <ServiceStrip/>}
         {catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}
-        <CollectionLinks products={products}/>{catalog(!shop.showHero)}<Cases products={products}/><FAQ whatsappReady={whatsappReady}/><StorefrontContent/></main>}/>
+        <ClothingCategories products={products} loading={loading}/>{catalog(!shop.showHero)}<CollectionLinks products={products}/>
+        <Cases products={products}/><FAQ whatsappReady={whatsappReady}/><StorefrontContent/></main>}/>
       {[{ slug: 'colecao', label: 'Catálogo' }, ...departments].map(({ slug, label }) =>
         <Route key={slug} path={'/' + slug} element={<main>
           <div className="page-width shop-catalog-crumb"><Breadcrumbs items={[{ label }]}/></div>
@@ -369,7 +373,7 @@ function App() {
     {shop.showFooter && <Footer whatsappReady={whatsappReady} openPreferences={() => showCookiePreferences(true)}/>}
     {catalogPage && (count > 0 || (home && hash !== '#colecao')) && <div className="shop-fixed-cta">
       {count > 0 ? <button type="button" className="button primary full" onClick={() => setCartOpen(true)}><ShoppingBag size={18} aria-hidden="true"/> Ver sacola ({count})</button>
-        : <Link className="button primary full" to={catalogLink}>Ver produtos <ArrowRight size={18} aria-hidden="true"/></Link>}
+        : <Link className="button primary full" to={departmentLink('roupas')}>Ver roupas <ArrowRight size={18} aria-hidden="true"/></Link>}
     </div>}
     <Analytics id={shop.analyticsId} preferences={cookiePreferences} close={() => showCookiePreferences(false)}/>
     <BackToTop/>

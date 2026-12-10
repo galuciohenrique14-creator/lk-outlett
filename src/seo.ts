@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { matchPath, useLocation } from 'react-router'
 import { brandName, useShop } from './shop'
-import { departments, productPath } from './store'
+import { clothingLines, departments, productPath } from './store'
 import type { StoreProduct } from './store'
 
 import metadata from './seo-pages.json'
@@ -18,7 +18,8 @@ export function StoreSEO({ products, loading }: { products: StoreProduct[]; load
   const shop = useShop()
   const { pathname, search } = useLocation()
   const path = pathname.replace(/\/$/, '') || '/'
-  const legacyDepartment = path === '/' ? departments.find(item => item.slug === new URLSearchParams(search).get('setor')) : undefined
+  const params = new URLSearchParams(search)
+  const legacyDepartment = path === '/' ? departments.find(item => item.slug === params.get('setor')) : undefined
   const section = legacyDepartment ? '/' + legacyDepartment.slug : path
   const match = matchPath('/produto/:id/:slug?', path)
   const product = match && products.find(item => item.id === match.params.id)
@@ -33,11 +34,12 @@ export function StoreSEO({ products, loading }: { products: StoreProduct[]; load
   } else if (match) {
     title = loading ? 'Carregando produto' : 'Produto indisponível'
   } else if (card) {
-    title = card.title
+    const line = section === '/roupas' ? clothingLines.find(item => item.slug === params.get('linha')) : undefined
+    title = line?.label ?? card.title
     description = card.description
     canonical = card.private ? '' : section
   } else if (path === '/') {
-    title = shop.siteSubtitle.trim() || 'Roupas e calçados'
+    title = shop.siteSubtitle.trim() || 'Moda casual em Breves'
     description = homeDescription
     canonical = path
   } else if (path.startsWith('/l/')) {
