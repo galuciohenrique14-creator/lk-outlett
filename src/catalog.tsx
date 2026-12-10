@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { brl, departmentLink, departments, normalize, productPath } from './store'
@@ -13,11 +13,12 @@ type Props = { products: StoreProduct[]; favorites: string[]; toggle: (id: strin
 
 type Cover = 'footwear' | 'clothing' | 'christmas'
 
-function Hero({ showHighlights = false, cover = 'footwear' }: { showHighlights?: boolean; cover?: Cover }) {
+function Hero({ showHighlights = false, cover = 'footwear', loopCopy = false }: { showHighlights?: boolean; cover?: Cover; loopCopy?: boolean }) {
   const shop = useShop()
   const { search } = useLocation()
-  const Heading = cover === 'footwear' ? 'h1' : 'h2'
-  const titleId = cover === 'footwear' ? 'hero-title' : 'hero-title-' + cover
+  const Heading = loopCopy ? 'div' : cover === 'footwear' ? 'h1' : 'h2'
+  const titleId = loopCopy ? undefined : cover === 'footwear' ? 'hero-title' : 'hero-title-' + cover
+  const mainImage = cover === 'footwear' && !loopCopy
   const content = {
     footwear: {
       left: shop.heroTopLeft, right: shop.heroTopRight, title: shop.heroTitle, emphasis: shop.heroEmphasis,
@@ -44,7 +45,7 @@ function Hero({ showHighlights = false, cover = 'footwear' }: { showHighlights?:
     </div>
     <div className="hero-wordmark" aria-hidden="true" data-reveal="rise" style={{ scale: Math.min(1, 10 / Math.max(1, shop.heroWordmark.length)) + ' 1' }}>{shop.heroWordmark}</div>
     {content.image && <img className="hero-shoe" data-reveal="from-right" src={content.image} alt={content.alt}
-      fetchPriority={cover === 'footwear' ? 'high' : 'low'} decoding={cover === 'footwear' ? undefined : 'async'} />}
+      fetchPriority={mainImage ? 'high' : 'low'} decoding={mainImage ? undefined : 'async'} />}
     <div className="hero-copy" data-reveal="rise">
       <Heading className="hero-heading" id={titleId}>{content.title}{content.emphasis && <><br/><em>{content.emphasis}</em></>}</Heading>
       {content.description && <p>{content.description}</p>}
@@ -63,27 +64,28 @@ function collectionProducts(products: StoreProduct[], shop: ShopSettings) {
   })
 }
 
-function slideTo(track: HTMLDivElement | null, index: number) {
-  if (track) track.scrollTo({ left: track.clientWidth * index })
+function slideTo(track: HTMLDivElement | null, position: number, behavior: ScrollBehavior = 'auto') {
+  if (track) track.scrollTo({ left: track.clientWidth * position, behavior })
 }
 
 export function Campaign({ products, motionEnabled }: { products: StoreProduct[]; motionEnabled: boolean }) {
   const shop = useShop()
   const { search } = useLocation()
   const track = useRef<HTMLDivElement>(null)
-  const direction = useRef(1)
+  const activeIndex = useRef(0)
   const [active, setActive] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [visible, setVisible] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [touching, setTouching] = useState(false)
   const highlight = collectionProducts(products, shop)[0]
   const name = brandName(shop)
-  const slides = [{ id: 'cover', label: 'Capa', content: <Hero showHighlights={Boolean(highlight)}/> }]
-  if (shop.showClothingHero) slides.push({ id: 'clothing', label: 'Roupas', content: <Hero cover="clothing"/> })
-  if (shop.showChristmasHero) slides.push({ id: 'christmas', label: 'Natal', content: <Hero cover="christmas"/> })
+  const slides = [{ id: 'cover', label: 'Capa', render: (loopCopy?: boolean) => <Hero showHighlights={Boolean(highlight)} loopCopy={loopCopy}/> }]
+  if (shop.showClothingHero) slides.push({ id: 'clothing', label: 'Roupas', render: loopCopy => <Hero cover="clothing" loopCopy={loopCopy}/> })
+  if (shop.showChristmasHero) slides.push({ id: 'christmas', label: 'Natal', render: loopCopy => <Hero cover="christmas" loopCopy={loopCopy}/> })
 
-  if (shop.logo) slides.push({ id: 'brand', label: name, content:
+  if (shop.logo) slides.push({ id: 'brand', label: name, render: () =>
     <div className="hero campaign-brand">
       <div className="page-width campaign-layout" data-reveal-group>
         <img className="campaign-logo" data-reveal="from-left" data-round={shop.logo === shopDefaults.logo} src={shop.logo} alt="" />
@@ -96,7 +98,7 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
     </div>,
   })
 
-  if (highlight) slides.push({ id: 'highlight', label: shop.collectionTitle || 'Veja de perto', content:
+  if (highlight) slides.push({ id: 'highlight', label: shop.collectionTitle || 'Veja de perto', render: () =>
     <div className="hero campaign-highlight">
       <div className="page-width campaign-layout" data-reveal-group>
         <div className="campaign-product" data-reveal="from-left"><ProductImage path={highlight.images[0]} name={highlight.name}/></div>
@@ -110,7 +112,32 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
   })
 
   const last = slides.length - 1
+  const looping = last > 0
   const current = Math.min(active, last)
+  const slideOrder = slides.map(slide => slide.id).join(' ')
+
+  useLayoutEffect(() => {
+    const node = track.current
+    if (!node || !looping) {
+      activeIndex.current = 0
+      setActive(0)
+      slideTo(node, 0, 'instant')
+      return
+    }
+    // Positions zero and last + 2 are copies used only for the wrap transition.
+    activeIndex.current = Math.min(activeIndex.current, last)
+    setActive(activeIndex.current)
+    slideTo(node, activeIndex.current + 1, 'instant')
+    if (!('ResizeObserver' in window)) return
+    let width = node.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (node.clientWidth === width) return
+      width = node.clientWidth
+      slideTo(node, activeIndex.current + 1, 'instant')
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [last, looping, slideOrder])
 
   useEffect(() => {
     const node = track.current
@@ -120,52 +147,58 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
     return () => observer.disconnect()
   }, [])
 
-  const rotating = last > 0 && visible && playing && motionEnabled && !hovered && !focused
+  const rotating = looping && visible && playing && motionEnabled && !hovered && !focused && !touching
   useEffect(() => {
     if (!rotating) return
     const cycle = window.setInterval(() => {
       if (document.hidden) return
-      if (current === 0) direction.current = 1
-      if (current === last) direction.current = -1
-      slideTo(track.current, current + direction.current)
-    }, 4200)
+      slideTo(track.current, activeIndex.current + 2)
+    }, 2000)
     return () => window.clearInterval(cycle)
-  }, [current, last, rotating])
+  }, [rotating])
 
-  function choose(index: number) {
-    setPlaying(false)
-    slideTo(track.current, Math.min(last, Math.max(0, index)))
+  function updateSlide(node: HTMLDivElement) {
+    if (!looping || node.clientWidth === 0) return
+    const left = node.scrollLeft
+    const position = Math.max(0, Math.min(last + 2, Math.round(left / node.clientWidth)))
+    const index = (position + last) % slides.length
+    activeIndex.current = index
+    setActive(index)
+    if (left <= 1 || left >= node.scrollWidth - node.clientWidth - 1) {
+      slideTo(node, index + 1, 'instant')
+    }
   }
 
-  return <section className="campaign" aria-label="Destaques da loja" aria-roledescription={last > 0 ? 'carrossel' : undefined}
+  return <section className="campaign" aria-label="Destaques da loja" aria-roledescription={looping ? 'carrossel' : undefined}
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
     onPointerLeave={() => setHovered(false)}
     onFocus={() => setFocused(true)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
-    <div ref={track} className="campaign-track" tabIndex={last > 0 ? 0 : undefined}
-      aria-label={last > 0 ? 'Banners, use as setas para navegar' : undefined}
-      onPointerDown={event => { if (event.pointerType === 'touch') setPlaying(false) }}
+    <div ref={track} className="campaign-track" tabIndex={looping ? 0 : undefined}
+      aria-label={looping ? 'Banners, use as setas para navegar' : undefined}
+      onPointerDown={event => { if (event.pointerType === 'touch') setTouching(true) }}
+      onPointerUp={() => setTouching(false)}
+      onPointerCancel={() => setTouching(false)}
       onKeyDown={event => {
-        if (event.target !== event.currentTarget || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+        if (!looping || event.target !== event.currentTarget || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
         event.preventDefault()
-        choose(current + (event.key === 'ArrowRight' ? 1 : -1))
+        slideTo(track.current, current + (event.key === 'ArrowRight' ? 2 : 0))
       }}
-      onScroll={event => {
-        const node = event.currentTarget
-        setActive(Math.round(node.scrollLeft / Math.max(1, node.clientWidth)))
-      }}>
+      onScroll={event => updateSlide(event.currentTarget)}>
+      {looping && <div className="campaign-slide" aria-hidden="true" inert>{slides[last].render(true)}</div>}
       {slides.map((slide, index) => <div key={slide.id} className="campaign-slide" role="group"
         aria-label={slide.label + ' · ' + (index + 1) + ' de ' + slides.length} aria-hidden={index !== current || undefined} inert={index !== current}>
-        {slide.content}
+        {slide.render()}
       </div>)}
+      {looping && <div className="campaign-slide" aria-hidden="true" inert>{slides[0].render(true)}</div>}
     </div>
-    {last > 0 && <div className="campaign-controls" aria-label="Controles do carrossel">
+    {looping && <div className="campaign-controls" aria-label="Controles do carrossel">
       {motionEnabled && <button type="button" onClick={() => setPlaying(value => !value)}
         aria-label={playing ? 'Pausar carrossel' : 'Reproduzir carrossel'}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>}
-      <button type="button" aria-label="Banner anterior" disabled={current === 0} onClick={() => choose(current - 1)}><ChevronLeft size={20}/></button>
+      <button type="button" aria-label="Banner anterior" onClick={() => slideTo(track.current, current)}><ChevronLeft size={20}/></button>
       {slides.map((slide, index) => <button type="button" className="campaign-dot" key={slide.id} aria-label={'Mostrar banner ' + slide.label}
-        aria-pressed={index === current} onClick={() => choose(index)}><span/></button>)}
-      <button type="button" aria-label="Próximo banner" disabled={current === last} onClick={() => choose(current + 1)}><ChevronRight size={20}/></button>
+        aria-pressed={index === current} onClick={() => slideTo(track.current, index + 1)}><span/></button>)}
+      <button type="button" aria-label="Próximo banner" onClick={() => slideTo(track.current, current + 2)}><ChevronRight size={20}/></button>
       <span className="sr-only" aria-live={rotating ? 'off' : 'polite'}>{slides[current].label}, banner {current + 1} de {slides.length}</span>
     </div>}
   </section>
