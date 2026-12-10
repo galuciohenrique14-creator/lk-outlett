@@ -1,0 +1,55 @@
+{
+  "siteOrigin": "https://lk-outlett.vercel.app",
+  "homeDescription": "Explore roupas, polos e calçados em Breves, Pará. Escolha o tamanho e faça seu pedido na LK OUTLET.",
+  "pages": {
+    "/roupas": {
+      "title": "Roupas e camisas polo",
+      "description": "Veja polos, camisetas e roupas da LK OUTLET. Confira as fotos, variações e tamanhos disponíveis."
+    },
+    "/calcados": {
+      "title": "Calçados, futsal e society",
+      "description": "Encontre calçados e chuteiras de futsal ou society. Veja as numerações, os preços e os modelos disponíveis."
+    },
+    "/cases": {
+      "title": "Cases e escolhas por ocasião",
+      "description": "Veja exemplos de peças da LK OUTLET para o dia a dia, a quadra e o campo de society."
+    },
+    "/faq": {
+      "title": "Perguntas frequentes",
+      "description": "Tire dúvidas sobre pedidos pelo WhatsApp, pagamento, tamanhos, entrega e trocas na LK OUTLET."
+    },
+    "/privacidade": {
+      "title": "Política de Privacidade",
+      "description": "Saiba como a LK OUTLET trata os dados de pedidos e como gerenciar suas preferências de cookies e medição."
+    },
+    "/lista": {
+      "title": "Lista de desejos",
+      "description": "Reveja os produtos que você salvou como favoritos.",
+      "private": true
+    },
+    "/carrinho": {
+      "title": "Sacola e finalização do pedido",
+      "description": "Revise seus itens, informe o endereço e selecione a forma de pagamento.",
+      "private": true
+    },
+    "/obrigado": {
+      "title": "Confirmação do pedido",
+      "description": "Veja o resumo do pedido e como confirmá-lo com a loja.",
+      "private": true
+    },
+    "/admin": {
+      "title": "Painel administrativo",
+      "description": "Gerenciamento da loja LK OUTLET.",
+      "private": true
+    },
+    "/admin/login": {
+      "title": "Acesso administrativo",
+      "description": "Acesso ao painel da loja LK OUTLET.",
+      "private": true
+    },
+    "/colecao": {
+      "title": "Catálogo de roupas e calçados",
+      "description": "Navegue pelo catálogo da LK OUTLET e compare roupas, tênis e chuteiras por categoria ou faixa de preço."
+    }
+  }
+}

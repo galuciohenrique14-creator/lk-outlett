@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Banknote, Check, CreditCard, MessageCircle, QrCode } from 'lucide-react'
 import { Link } from 'react-router'
-import type { CheckoutReceipt, Customer, Line, ProductSize, StoreProduct, Quote, Receipt } from './store'
-import { brl, catalogLink, demoEnabled, orderNumber, productSizes, storePhoneLink, storeRequest } from './store'
+import type { CheckoutReceipt, Customer, Line, ProductSize, StoreProduct, Quote } from './store'
+import { brl, demoEnabled, productSizes, storeRequest } from './store'
 import { CartRows } from './product'
 import { useShop } from './shop'
-import { Empty, usePersistent } from './ui'
+import { Empty } from './ui'
+import { Breadcrumbs } from './shop-pages'
 
 const emptyCustomer: Customer = { name: '', phone: '', street: '', number: '', district: '', city: '', cep: '', complement: '' }
 const labels: [keyof Customer, string, string, number][] = [
@@ -24,7 +25,11 @@ const paymentDisplay: Record<string, { title: string; detail: string; icon: type
   'Cartão de débito na entrega': { title: 'Cartão de débito', detail: 'Pagamento na entrega', icon: CreditCard },
 }
 
-export function Checkout({ products, lines, update, changeSize, clear, whatsappReady }: { products: StoreProduct[]; lines: Line[]; update: (line: Line, quantity: number) => void; changeSize: (line: Line, size: ProductSize) => void; clear: () => void; whatsappReady: boolean }) {
+export function Checkout({ products, lines, update, changeSize, clear, whatsappReady, onRegistered, hasReceipt }: {
+  products: StoreProduct[]; lines: Line[]; update: (line: Line, quantity: number) => void;
+  changeSize: (line: Line, size: ProductSize) => void; clear: () => void; whatsappReady: boolean;
+  onRegistered: (receipt: CheckoutReceipt) => void; hasReceipt: boolean;
+}) {
   const shop = useShop()
   const [customer, setCustomer] = useState(emptyCustomer)
   const [chosenPayment, setPayment] = useState('')
@@ -35,22 +40,12 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [couponMessage, setCouponMessage] = useState('')
-  const [receipt, setReceipt] = usePersistent<Receipt | null>('lk-outlet:last-receipt:v1', null)
-  const [redirect, setRedirect] = useState('')
   const attempt = useRef<{ signature: string; id: string }>(null)
   const cartSignature = JSON.stringify(lines)
   const currentQuote = quote?.signature === cartSignature ? quote : undefined
   const subtotal = currentQuote?.value.subtotal ?? lines.reduce((sum, line) => sum + (products.find(p => p.id === line.id)?.price ?? 0) * line.quantity, 0)
   const discount = currentQuote?.value.discount ?? 0
   const available = lines.every(line => products.some(p => p.id === line.id && p.in_stock && productSizes(p).includes(line.size)))
-  const receiptLink = receipt && whatsappReady ? redirect || storePhoneLink(receipt, window.location.origin) : ''
-
-  useEffect(() => {
-    if (!redirect) return
-    const frame = requestAnimationFrame(() => window.location.assign(redirect))
-    return () => cancelAnimationFrame(frame)
-  }, [redirect])
-
   async function applyCoupon() {
     const code = coupon.toUpperCase().trim()
     if (!code) { setQuote(undefined); setCouponMessage(''); return }
@@ -77,28 +72,21 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
       const saved = await storeRequest<CheckoutReceipt>({
         action: 'checkout', items: lines, coupon: currentQuote?.code, customer, payment, requestId: attempt.current.id,
       })
-      const { delivery, ...summary } = saved
-      setReceipt(summary)
-      clear()
-      setRedirect(storePhoneLink(summary, window.location.origin, delivery))
-      window.scrollTo(0, 0)
+      onRegistered(saved)
     } catch (reason) { setError((reason as Error).message) }
     finally { setBusy(false) }
   }
 
   if (!lines.length) return <main className="page-width inner-page">
-    {receipt ? <div className="checkout-success" data-reveal="fade">
-      <span className="success-check"><Check size={30}/></span><h1>{receipt.demo ? 'Pedido de teste registrado' : 'Pedido registrado'}</h1>
-      <p>Pedido <strong>{orderNumber(receipt.id)}</strong> · {brl(receipt.total)}</p>
-      {receipt.payment && <p>Forma de pagamento <strong>{receipt.payment}</strong></p>}
-      <p>{receiptLink ? 'Envie a mensagem pronta no WhatsApp para confirmar com a loja.' : receipt.demo ? 'Confira o registro no painel administrativo da prévia.' : 'O pagamento e a entrega serão combinados com a loja.'}</p>
-      <div className="detail-actions">{receiptLink && <a className="button primary" href={receiptLink} rel="noreferrer"><MessageCircle size={18}/> Abrir WhatsApp</a>}<Link className="button secondary" to={catalogLink}>Continuar na loja</Link></div>
-    </div> : <Empty title="Sua sacola está vazia" detail="Escolha um produto e o tamanho para começar." />}
+    <Breadcrumbs items={[{ label: 'Sacola' }]}/>
+    <div className="section-title"><h1>{shop.cartTitle}</h1></div>
+    <Empty title="Sua sacola está vazia" detail="Escolha um produto e o tamanho para começar." />
+    {hasReceipt && <Link className="button secondary" to="/obrigado">Ver último pedido</Link>}
   </main>
 
   return <main className="page-width inner-page">
-    <nav className="breadcrumb" aria-label="Localização"><Link to={catalogLink}>Loja</Link><span>/</span><span>Sacola</span></nav>
-    <div className="section-title" data-reveal="fade"><h1>{shop.cartTitle}</h1><button className="text-button" onClick={() => { setReceipt(null); clear() }}>Limpar sacola</button></div>
+    <Breadcrumbs items={[{ label: 'Sacola' }]}/>
+    <div className="section-title" data-reveal="fade"><h1>{shop.cartTitle}</h1><button className="text-button" onClick={clear}>Limpar sacola</button></div>
     {demoEnabled && <p className="inline-note">Prévia local. Use dados fictícios para testar o pedido.</p>}
     {!shop.acceptOrders ? (
       <>
@@ -139,6 +127,7 @@ export function Checkout({ products, lines, update, changeSize, clear, whatsappR
             {busy ? 'Registrando...' : whatsappReady ? 'Finalizar no WhatsApp' : demoEnabled ? 'Registrar pedido de teste' : 'Registrar pedido'}
           </button>
           {whatsappReady && <p className="summary-note">Seu nome, endereço, forma de pagamento e os links dos produtos vão na mensagem pronta para a loja.</p>}
+          <p className="summary-note"><Link to="/privacidade" className="text-button">Como usamos seus dados</Link></p>
         </section>
       </aside>
     </form>}

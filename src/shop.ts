@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 import { payments, storeRequest, supabase } from './store'
 import type { StoreProduct } from './store'
+import { analyticsIdPattern, shopQuestions, validShopLink } from './shop-pages-data'
+import type { ShopLink } from './shop-pages-data'
 
 export type StorefrontBrand = { id: string; name: string; image: string; visible: boolean }
 
@@ -53,7 +55,7 @@ export const shopDefaults = {
   heroEmphasis: 'Identidade.',
   heroDescription: 'Peças para o dia a dia e calçados para o seu jogo.',
   heroImage: '/media/hero-sneaker.webp',
-  heroAlt: '',
+  heroAlt: 'Tênis esportivo da coleção LK OUTLET',
   heroButton: 'Explorar coleção',
   showClothingHero: true,
   clothingHeroImage: '/media/hero-polo-azul.webp',
@@ -80,6 +82,14 @@ export const shopDefaults = {
   deliveryNote: 'Frete e pagamento combinados com a loja.',
   payments: ['Pix', 'Dinheiro na entrega', 'Cartão'],
   whatsappEnabled: true,
+  showCases: true,
+  caseTitle: 'Escolhas para cada ocasião',
+  faqTitle: 'Perguntas frequentes',
+  faq: shopQuestions,
+  shortLinks: [
+    { label: 'Ver camisas', slug: 'camisas', destination: '/roupas#colecao' },
+  ] as ShopLink[],
+  analyticsId: '',
 }
 
 export type ShopSettings = typeof shopDefaults
@@ -116,7 +126,7 @@ function resolveSettings(row?: Pick<SettingsRow, 'content'> | null): ShopSetting
   if (!source) return shopDefaults
   const settings = { ...shopDefaults }
   for (const key of Object.keys(shopDefaults) as (keyof ShopSettings)[]) {
-    if (key === 'storefrontBrands') continue
+    if (key === 'storefrontBrands' || key === 'faq' || key === 'shortLinks') continue
     const value = source[key]
     if (typeof value !== typeof shopDefaults[key]) continue
     if (Array.isArray(shopDefaults[key]) && (!Array.isArray(value) || !value.every(item => typeof item === 'string'))) continue
@@ -125,6 +135,22 @@ function resolveSettings(row?: Pick<SettingsRow, 'content'> | null): ShopSetting
   settings.catalogPageSize = Number.isInteger(settings.catalogPageSize) && settings.catalogPageSize >= 4 && settings.catalogPageSize <= 48 ? settings.catalogPageSize : shopDefaults.catalogPageSize
   settings.defaultTheme = settings.defaultTheme === 'dark' ? 'dark' : 'light'
   settings.storefrontBrands = readBrands(source.storefrontBrands)
+  if (Array.isArray(source.faq) && source.faq.length === shopQuestions.length) {
+    settings.faq = shopQuestions.map((fallback, index) => {
+      const item = source.faq?.[index]
+      return item && typeof item.question === 'string' && item.question.trim() && item.question.length <= 120 &&
+        typeof item.answer === 'string' && item.answer.trim() && item.answer.length <= 380 ? item : fallback
+    })
+  }
+  if (Array.isArray(source.shortLinks)) {
+    const used = new Set<string>()
+    settings.shortLinks = source.shortLinks.slice(0, 8).filter(item => {
+      if (!item || !validShopLink(item) || used.has(item.slug)) return false
+      used.add(item.slug)
+      return true
+    })
+  }
+  if (!analyticsIdPattern.test(settings.analyticsId)) settings.analyticsId = ''
   settings.payments = payments.filter(payment => settings.payments.includes(payment))
   return settings
 }

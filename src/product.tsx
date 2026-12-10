@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import type { Line, ProductSize, StoreProduct } from './store'
-import { brl, departmentLink, departments, describeSize, lineKey, normalize, productSizes, sizeText } from './store'
-import { Empty, ProductImage } from './ui'
+import { brl, departmentLink, departments, describeSize, lineKey, normalize, productPath, productSizes, sizeText } from './store'
+import { ProductImage } from './ui'
+import { Breadcrumbs, NotFound } from './shop-pages'
 
 const SneakerProductHero = lazy(() => import('@/components/ui/sneaker-product-hero'))
 
@@ -19,16 +20,16 @@ export function ProductDetail({ product, related, favorite, toggle, add, openCar
   add: (line: Line) => boolean; openCart: () => void; loading: boolean;
 }) {
   const navigate = useNavigate()
-  if (!product) return <main className="page-width inner-page">{loading ? <p role="status">Carregando produto...</p> : <Empty title="Produto indisponível" detail="Veja os modelos disponíveis na coleção." />}</main>
+  if (!product) return loading ? <main className="page-width inner-page"><p role="status">Carregando produto...</p></main> : <NotFound product/>
   const name = normalize(product.name)
   const tint = palette.find(tone => tone.words.test(name))?.color ?? '#b7b391'
   const addSelected = (size: ProductSize) => add({ id: product.id, size, quantity: 1 })
   const department = departments.find(item => item.kind === product.kind) ?? departments[1]
 
   return <main className="page-width inner-page sneaker-page">
-    <nav className="breadcrumb" aria-label="Localização"><Link to={departmentLink(department.slug)}>{department.label}</Link><span>/</span><span>{product.name}</span></nav>
+    <Breadcrumbs items={[{ label: department.label, to: departmentLink(department.slug) }, { label: product.name }]}/>
     <Suspense fallback={<p role="status">Carregando produto...</p>}>
-      <SneakerProductHero name={product.name} category={product.category} description={product.description} images={product.images}
+      <SneakerProductHero name={product.name} canonicalPath={productPath(product)} category={product.category} description={product.description} images={product.images}
         sizes={productSizes(product).map(label => ({ label }))} sizeTitle={product.kind === 'clothing' ? 'Tamanho' : 'Numeração (BR)'} price={product.price} oldPrice={product.old_price}
         inStock={product.in_stock} tint={tint} favorites={favorite} modalities={product.modalities}
         related={related.map(model => ({ id: model.id, name: model.name, image: model.images[0] }))}

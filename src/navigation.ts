@@ -32,7 +32,8 @@ export function useStoreNavigation(catalogLoading: boolean) {
     if (previous?.key === key) return
 
     const savedPosition = navigationType === 'POP' ? positions.current.get(key) : undefined
-    if (pathname === '/' && catalogLoading && (hash || (savedPosition ?? 0) > 0)) return
+    const catalogRoute = ['/', '/colecao', '/roupas', '/calcados'].includes(pathname)
+    if (catalogRoute && catalogLoading && (hash || (savedPosition ?? 0) > 0)) return
 
     currentKey.current = key
     function markHandled() {

@@ -6,6 +6,7 @@ import { createLocalStore } from './server/local.mjs'
 import { handleStore } from './server/store.mjs'
 import { createLocalAdmin } from './server/local-admin.mjs'
 import { validatePublicEnvironment } from './server/keys.mjs'
+import { emitPageHeads } from './server/page-head.mjs'
 
 export default defineConfig(({ mode, command }) => {
   const env = { ...process.env, ...loadEnv(mode, process.cwd(), '') }
@@ -28,7 +29,7 @@ export default defineConfig(({ mode, command }) => {
       watch: { ignored: ['**/.local/**'] },
     },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-    plugins: [react(), tailwind(), ...(command === 'serve' ? [plugin] : [])],
+    plugins: [react(), tailwind(), emitPageHeads(), ...(command === 'serve' ? [plugin] : [])],
   }
 })
 

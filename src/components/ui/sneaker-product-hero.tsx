@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent } from 'react'
 import gsap from 'gsap'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Heart, Images, Share2, ShoppingBag, Star, ZoomIn, ZoomOut } from 'lucide-react'
 import { Link } from 'react-router'
-import { brl, describeSize, sizeText } from '@/store'
+import { brl, describeSize, productPath, sizeText } from '@/store'
 import type { ProductSize } from '@/store'
 import { brandName, useShop } from '@/shop'
 import { Modal, ProductImage } from '@/ui'
@@ -14,6 +14,7 @@ export type SneakerSize = { label: ProductSize; price?: number; stock?: number; 
 export type SneakerVariant = { id: string; name: string; image?: string }
 export type SneakerProductHeroProps = {
   name: string
+  canonicalPath: string
   category: string
   description: string
   images: string[]
@@ -193,7 +194,7 @@ function Gallery({ images, name, initial, close }: { images: string[]; name: str
 }
 
 export default function SneakerProductHero({
-  name, category, description, images, sizes, sizeTitle, price, oldPrice, inStock, tint, rating, favorites, related, modalities,
+  name, canonicalPath, category, description, images, sizes, sizeTitle, price, oldPrice, inStock, tint, rating, favorites, related, modalities,
   onLikeChange, onAddToCart, onOpenCart, onBuyNow,
 }: SneakerProductHeroProps) {
   const { acceptOrders, showFavorites, showShare } = useShop()
@@ -201,6 +202,7 @@ export default function SneakerProductHero({
   const [viewer, setViewer] = useState<number>()
   const [feedback, setFeedback] = useState<'added' | 'unavailable' | 'favorite' | 'removed' | 'shared' | 'share-error'>()
   const timeout = useRef<ReturnType<typeof setTimeout>>(null)
+  const sizesField = useRef<HTMLFieldSetElement>(null)
   const option = sizes.find(size => size.label === selectedSize)
   const displayedPrice = option?.price ?? price
   const displayedRating = option?.rating ?? rating
@@ -216,12 +218,23 @@ export default function SneakerProductHero({
   }
 
   async function share() {
+    const url = new URL(canonicalPath, window.location.origin).href
     try {
-      if (navigator.share) await navigator.share({ title: name, url: location.href })
-      else { await navigator.clipboard.writeText(location.href); notify('shared') }
+      if (navigator.share) await navigator.share({ title: name, url })
+      else { await navigator.clipboard.writeText(url); notify('shared') }
     } catch (error) {
       if (!(error instanceof DOMException) || error.name !== 'AbortError') notify('share-error')
     }
+  }
+
+  function buyOnMobile() {
+    if (option && selectedAvailable) {
+      if (!onBuyNow(option.label)) notify('unavailable')
+      return
+    }
+    const first = sizesField.current?.querySelector<HTMLButtonElement>('button:not([disabled])')
+    first?.focus({ preventScroll: true })
+    sizesField.current?.scrollIntoView({ block: 'center' })
   }
 
   return (
@@ -250,7 +263,7 @@ export default function SneakerProductHero({
         {displayedRating && displayedRating.count > 0 && (
           <p className="sneaker-rating"><Star size={15} aria-hidden="true"/> {displayedRating.average.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5 · {displayedRating.count} {displayedRating.count === 1 ? 'avaliação' : 'avaliações'}</p>
         )}
-        <fieldset className="sneaker-sizes">
+        <fieldset className="sneaker-sizes" ref={sizesField}>
           <legend>{sizeTitle}</legend>
           <div>
             {sizes.map(size => <button key={size.label} type="button" aria-label={'Tamanho ' + sizeText(size.label)}
@@ -288,11 +301,15 @@ export default function SneakerProductHero({
         </div>
         {related.length > 0 && <div className="sneaker-related">
           <p>Outros modelos</p>
-          <div>{related.map(model => <Link key={model.id} to={'/produto/' + model.id} aria-label={'Ver ' + model.name} title={model.name}>
+          <div>{related.map(model => <Link key={model.id} to={productPath(model)} aria-label={'Ver ' + model.name} title={model.name}>
             <ProductImage path={model.image} name=""/>
           </Link>)}</div>
         </div>}
       </aside>
+      {acceptOrders && available && <div className="shop-fixed-cta">
+        <button type="button" className="button primary full" onClick={buyOnMobile}><ShoppingBag size={18} aria-hidden="true"/>
+          {option && selectedAvailable ? 'Comprar agora' : 'Escolher ' + (sizeTitle === 'Tamanho' ? 'tamanho' : 'numeração')}</button>
+      </div>}
       {viewer !== undefined && images[viewer] && <Gallery images={images} name={name} initial={viewer} close={() => setViewer(undefined)}/>}
     </section>
   )

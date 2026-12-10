@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Banknote, ChevronDown, Clock, CreditCard, ExternalLink, Heart, MapPin, MessageCircle, Moon, QrCode, Search, ShoppingBag, Sparkles, Sun } from 'lucide-react'
+import { ArrowRight, ArrowUp, Banknote, ChevronDown, Clock, CreditCard, ExternalLink, Heart, MapPin, MessageCircle, Moon, QrCode, Search, ShoppingBag, Sparkles, Sun } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { Admin } from './admin'
 import { Campaign, Catalog, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
 import { Checkout } from './checkout'
 import { CartRows, ProductDetail } from './product'
-import { brl, catalogLink, departmentLink, departments, lineKey, productSizes, supabase } from './store'
+import { brl, catalogLink, departmentLink, departments, lineKey, productSizes, storePhoneLink, supabase } from './store'
 import { accents, brandName, instagramProfile, loadStore, shopDefaults, ShopProvider, useShop } from './shop'
-import type { Line, ProductSize, StoreProduct } from './store'
+import type { CheckoutReceipt, Line, ProductSize, Receipt, StoreProduct } from './store'
 import { Empty, Modal, usePersistent } from './ui'
 import { useStoreNavigation } from './navigation'
 import { useMotionPreference, usePointerEffects, useScrollReveals } from './motion'
 import { StorefrontContent } from './storefront-content'
+import { Breadcrumbs, Cases, FAQ, NotFound, Privacy, ShortLink, Thanks } from './shop-pages'
+import type { OrderConfirmation } from './shop-pages'
+import { StoreSEO } from './seo'
+import { Analytics } from './analytics'
 import './tailwind.css'
 import { QuickView, StoreSearch } from '@/components/ui/store-search'
 import './styles.css'
 import './storefront.css'
 import './motion.css'
 import './theme.css'
+import './shop-pages.css'
 
 function Brand() {
   const shop = useShop()
@@ -38,7 +43,7 @@ function Header({ count, open, openSearch, motion, toggleMotion, dark, toggleThe
   const dropdown = useRef<HTMLDetailsElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const params = new URLSearchParams(location.search)
-  const currentDepartment = params.get('setor')
+  const currentDepartment = departments.find(item => '/' + item.slug === location.pathname)?.slug ?? params.get('setor')
   const currentCategory = shop.showModalities && currentDepartment !== 'roupas' && params.get('tipo')
   const atHome = location.pathname === '/'
 
@@ -66,14 +71,16 @@ function Header({ count, open, openSearch, motion, toggleMotion, dark, toggleThe
           event.currentTarget.open = false
           trigger.current?.focus()
         }}>
-          <summary className="nav-item" ref={trigger} data-current={atHome && Boolean(currentDepartment || currentCategory)}>
+          <summary className="nav-item" ref={trigger} data-current={Boolean(currentDepartment || currentCategory)}>
             <span className="nav-label">{shop.navCategoriesLabel || 'Categorias'}</span><ChevronDown size={14} aria-hidden="true"/>
           </summary>
           <div className="nav-options">
             {departments.map(({ slug, label }) => <Link key={slug} to={departmentLink(slug)}
-              aria-current={atHome && !currentCategory && currentDepartment === slug ? 'page' : undefined}>{label}</Link>)}
-            {shop.showModalities && ['Futsal', 'Society'].map(category => <Link key={category} to={'/?setor=calcados&tipo=' + category + '#colecao'}
-              aria-current={atHome && currentCategory === category ? 'page' : undefined}>{category}</Link>)}
+              aria-current={!currentCategory && currentDepartment === slug ? 'page' : undefined}>{label}</Link>)}
+            {shop.showModalities && ['Futsal', 'Society'].map(category => <Link key={category} to={'/calcados?tipo=' + category + '#colecao'}
+              aria-current={currentCategory === category ? 'page' : undefined}>{category}</Link>)}
+            <Link to="/cases">Cases</Link>
+            <Link to="/faq">Perguntas frequentes</Link>
           </div>
         </details>
         <button type="button" className="nav-item motion-control" onClick={toggleMotion} aria-pressed={motion}
@@ -116,7 +123,7 @@ function BackToTop() {
   </Link>
 }
 
-function Footer({ whatsappReady }: { whatsappReady: boolean }) {
+function Footer({ whatsappReady, openPreferences }: { whatsappReady: boolean; openPreferences: () => void }) {
   const shop = useShop()
   const instagramUrl = instagramProfile(shop.footerInstagram)
   const hasContact = Boolean(shop.footerLocation.trim() || shop.footerHours.trim() || instagramUrl || whatsappReady)
@@ -133,8 +140,10 @@ function Footer({ whatsappReady }: { whatsappReady: boolean }) {
         <Link to={catalogLink}>Catálogo</Link>
         {departments.map(({ slug, label }) => <Link key={slug} to={departmentLink(slug)}>{label}</Link>)}
         {shop.showBrands && shop.storefrontBrands.some(brand => brand.visible) && <Link to="/#marcas">{shop.brandSectionTitle || 'Marcas'}</Link>}
-        {shop.showModalities && <><Link to="/?tipo=Futsal#colecao">Futsal</Link><Link to="/?tipo=Society#colecao">Society</Link></>}
+        {shop.showModalities && <><Link to="/calcados?tipo=Futsal#colecao">Futsal</Link><Link to="/calcados?tipo=Society#colecao">Society</Link></>}
         {shop.showFavorites && <Link to="/lista">Favoritos</Link>}
+        <Link to="/cases">Cases</Link><Link to="/faq">Perguntas frequentes</Link>
+        {shop.shortLinks.map(link => <Link key={link.slug} to={'/l/' + link.slug}>{link.label}</Link>)}
       </nav>
       {hasContact && <div className="footer-contact" data-reveal="rise">
         <h2>{shop.footerContactHeading || 'Atendimento'}</h2>
@@ -148,7 +157,11 @@ function Footer({ whatsappReady }: { whatsappReady: boolean }) {
         <ul>{paymentTypes.map(({ label, icon: Icon }) => <li key={label}><Icon size={16} aria-hidden="true"/> {label}</li>)}</ul>
       </div>}
     </div>
-    <div className="footer-base" data-reveal="fade"><span>© {new Date().getFullYear()} {brandName(shop)}</span><Link to="/admin/login">Admin</Link><a className="text-button" href="#top">{shop.footerTopLabel || 'Voltar ao topo'} <ArrowUp size={14} aria-hidden="true"/></a></div>
+    <div className="footer-base" data-reveal="fade"><span>© {new Date().getFullYear()} {brandName(shop)}</span>
+      <Link to="/privacidade">Política de Privacidade</Link>
+      <button type="button" className="text-button" onClick={openPreferences}>Preferências de cookies</button>
+      <Link to="/admin/login">Admin</Link><a className="text-button" href="#top">{shop.footerTopLabel || 'Voltar ao topo'} <ArrowUp size={14} aria-hidden="true"/></a>
+    </div>
   </div></footer>
 }
 function DetailRoute({ products, favorites, toggle, add, openCart, loading }: { products: StoreProduct[]; favorites: string[]; toggle: (id: string) => void; add: (line: Line) => boolean; openCart: () => void; loading: boolean }) {
@@ -162,12 +175,26 @@ function DetailRoute({ products, favorites, toggle, add, openCart, loading }: { 
 function WishList({ products, favorites, toggle }: { products: StoreProduct[]; favorites: string[]; toggle: (id: string) => void }) {
   const shop = useShop()
   const selected = shop.showFavorites ? products.filter(p => favorites.includes(p.id)) : []
-  return <main className="page-width inner-page"><div className="section-title" data-reveal="fade"><h1>{shop.favoritesTitle}</h1></div>
+  return <main className="page-width inner-page"><Breadcrumbs items={[{ label: shop.favoritesTitle }]}/><div className="section-title" data-reveal="fade"><h1>{shop.favoritesTitle}</h1></div>
     {!shop.showFavorites ? <Empty title="Favoritos pausados" detail="Você pode continuar navegando pelo catálogo."/> : selected.length ? <div className="product-grid" data-reveal-group>{selected.map(product => <ProductCard key={product.id} product={product} favorite toggle={() => toggle(product.id)}/>)}</div> : <Empty title="Nenhum favorito por aqui" detail="Toque no coração para guardar os modelos de que você gosta." />}
   </main>
 }
 
+const receiptKey = 'lk-outlet:receipt-session:v1'
+
+function previousOrder(): OrderConfirmation | null {
+  try {
+    const value = sessionStorage.getItem(receiptKey)
+    if (!value) return null
+    const receipt = JSON.parse(value) as Receipt
+    if (typeof receipt.id !== 'string' || !Array.isArray(receipt.items) || typeof receipt.total !== 'number') return null
+    return { receipt, whatsappLink: '', autoOpen: false }
+  } catch { return null }
+}
+
 function App() {
+  const navigate = useNavigate()
+  const { pathname, hash } = useLocation()
   const motion = useMotionPreference()
   const [chosenTheme, setTheme] = usePersistent<'light' | 'dark' | null>('lk-outlet:theme:v2', null)
   const pointerLayers = useRef<HTMLDivElement>(null)
@@ -183,6 +210,8 @@ function App() {
   const [cartOpen, setCartOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [quickId, setQuickId] = useState<string>()
+  const [order, setOrder] = useState(previousOrder)
+  const [cookiePreferences, showCookiePreferences] = useState(false)
   const catalogRequest = useRef(0)
   const localCatalogChannel = useRef<BroadcastChannel>(null)
   useStoreNavigation(loading)
@@ -194,6 +223,9 @@ function App() {
   }, [theme])
   const quickProduct = quickId ? products.find(item => item.id === quickId) : undefined
   const count = cart.reduce((sum, line) => sum + line.quantity, 0)
+  const home = pathname === '/'
+  const catalogPage = home || pathname === '/colecao' || departments.some(item => pathname === '/' + item.slug)
+  const stopAutoOpen = useCallback(() => setOrder(current => current?.autoOpen ? { ...current, autoOpen: false } : current), [])
   const subtotal = cart.reduce((sum, line) => sum + (products.find(p => p.id === line.id)?.price ?? 0) * line.quantity, 0)
 
   const refreshCatalog = useCallback(() => {
@@ -247,7 +279,6 @@ function App() {
     }
   }, [refreshCatalog])
   useEffect(() => {
-    document.title = [brandName(shop), shop.siteSubtitle.trim()].filter(Boolean).join(' · ')
     const accent = accents.find(option => option.value === shop.accent)?.value ?? shopDefaults.accent
     document.documentElement.style.setProperty('--accent', accent)
     document.documentElement.dataset.accent = accent === shopDefaults.accent ? 'blue' : 'light'
@@ -296,20 +327,51 @@ function App() {
     })
   }
 
+  function orderRegistered({ delivery, ...receipt }: CheckoutReceipt) {
+    const whatsappLink = storePhoneLink(receipt, window.location.origin, delivery)
+    setOrder({ receipt, whatsappLink, autoOpen: Boolean(whatsappLink) })
+    try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)) } catch { /* o resumo permanece na visita atual */ }
+    setCart([])
+    void navigate('/obrigado')
+  }
+
+  const catalog = (pageHeading: boolean) => <Catalog products={products} favorites={favorites} toggle={toggle}
+    openQuick={id => setQuickId(id)} loading={loading} pageHeading={pageHeading}/>
+
   return <ShopProvider value={shop}>
+    <StoreSEO products={products} loading={loading}/>
     <span id="top" tabIndex={-1}/>
     <Header count={count} open={() => setCartOpen(true)} openSearch={() => setSearchOpen(true)} motion={motion.enabled} toggleMotion={motion.toggle}
       dark={dark} toggleTheme={() => setTheme(dark ? 'light' : 'dark')}/>
     <Routes>
-      <Route path="/" element={<main>{shop.showHero && <Campaign products={products} motionEnabled={motion.enabled}/>}{shop.showBenefits && <ServiceStrip/>}{catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}<CollectionLinks products={products}/><Catalog products={products} favorites={favorites} toggle={toggle} openQuick={id => setQuickId(id)} loading={loading}/><StorefrontContent/></main>}/>
-      <Route path="/produto/:id" element={<DetailRoute products={products} favorites={favorites} toggle={toggle} add={add} openCart={() => setCartOpen(true)} loading={loading}/>}/>
+      <Route path="/" element={<main>{shop.showHero && <Campaign products={products} motionEnabled={motion.enabled}/>}{shop.showBenefits && <ServiceStrip/>}
+        {catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}
+        <CollectionLinks products={products}/>{catalog(!shop.showHero)}<Cases products={products}/><FAQ whatsappReady={whatsappReady}/><StorefrontContent/></main>}/>
+      {[{ slug: 'colecao', label: 'Catálogo' }, ...departments].map(({ slug, label }) =>
+        <Route key={slug} path={'/' + slug} element={<main>
+          <div className="page-width shop-catalog-crumb"><Breadcrumbs items={[{ label }]}/></div>
+          {catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}
+          {catalog(true)}
+        </main>}/>)}
+      <Route path="/produto/:id/:slug?" element={<DetailRoute products={products} favorites={favorites} toggle={toggle} add={add} openCart={() => setCartOpen(true)} loading={loading}/>}/>
       <Route path="/lista" element={<WishList products={products} favorites={favorites} toggle={toggle}/>}/>
-      <Route path="/carrinho" element={<Checkout products={products} lines={cart} update={update} changeSize={changeSize} clear={() => setCart([])} whatsappReady={whatsappReady}/>}/>
+      <Route path="/carrinho" element={<Checkout products={products} lines={cart} update={update} changeSize={changeSize}
+        clear={() => setCart([])} hasReceipt={Boolean(order)} onRegistered={orderRegistered} whatsappReady={whatsappReady}/>}/>
+      <Route path="/obrigado" element={<Thanks order={order} stopAutoOpen={stopAutoOpen} whatsappReady={whatsappReady}/>}/>
+      <Route path="/faq" element={<main><FAQ standalone whatsappReady={whatsappReady}/></main>}/>
+      <Route path="/cases" element={<main><Cases standalone products={products}/></main>}/>
+      <Route path="/privacidade" element={<Privacy whatsappReady={whatsappReady} openPreferences={() => showCookiePreferences(true)}/>}/>
+      <Route path="/l/:slug" element={<ShortLink loading={loading}/>}/>
       <Route path="/admin" element={<Admin refreshCatalog={catalogChanged}/>}/>
       <Route path="/admin/login" element={<Admin refreshCatalog={catalogChanged}/>}/>
-      <Route path="*" element={<main className="page-width inner-page"><Empty title="Página indisponível" detail="Volte à coleção para ver todos os produtos."/></main>}/>
+      <Route path="*" element={<NotFound/>}/>
     </Routes>
-    {shop.showFooter && <Footer whatsappReady={whatsappReady}/>}
+    {shop.showFooter && <Footer whatsappReady={whatsappReady} openPreferences={() => showCookiePreferences(true)}/>}
+    {catalogPage && (count > 0 || (home && hash !== '#colecao')) && <div className="shop-fixed-cta">
+      {count > 0 ? <button type="button" className="button primary full" onClick={() => setCartOpen(true)}><ShoppingBag size={18} aria-hidden="true"/> Ver sacola ({count})</button>
+        : <Link className="button primary full" to={catalogLink}>Ver produtos <ArrowRight size={18} aria-hidden="true"/></Link>}
+    </div>}
+    <Analytics id={shop.analyticsId} preferences={cookiePreferences} close={() => showCookiePreferences(false)}/>
     <BackToTop/>
     <div className="pointer-effects" aria-hidden="true" ref={pointerLayers}><span className="pointer-spotlight"/><span className="pointer-ring"/></div>
     {searchOpen && shop.showSearch && <StoreSearch products={products} close={() => setSearchOpen(false)}/>}

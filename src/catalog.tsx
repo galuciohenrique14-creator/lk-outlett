@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { brl, departmentLink, departments, normalize } from './store'
+import { brl, departmentLink, departments, normalize, productPath } from './store'
 import { matchesProduct, QuickViewButton } from '@/components/ui/store-search'
 import type { StoreProduct } from './store'
 import { ProductImage } from './ui'
@@ -21,7 +21,7 @@ function Hero({ showHighlights = false, cover = 'footwear' }: { showHighlights?:
   const content = {
     footwear: {
       left: shop.heroTopLeft, right: shop.heroTopRight, title: shop.heroTitle, emphasis: shop.heroEmphasis,
-      description: shop.heroDescription, image: shop.heroImage, alt: shop.heroAlt,
+      description: shop.heroDescription, image: shop.heroImage, alt: shop.heroAlt.trim() || shopDefaults.heroAlt,
       button: shop.heroButton, destination: { search, hash: '#colecao' },
     },
     clothing: {
@@ -103,7 +103,7 @@ export function Campaign({ products, motionEnabled }: { products: StoreProduct[]
         <div className="campaign-copy" data-reveal="rise">
           <p className="eyebrow"><i/>{shop.collectionTitle || 'Veja de perto'}</p>
           <h2>{highlight.name}</h2>
-          <Link className="button primary hero-cta" to={'/produto/' + highlight.id}>Ver produto<ArrowRight size={18} aria-hidden="true"/></Link>
+          <Link className="button primary hero-cta" to={productPath(highlight)}>Ver produto<ArrowRight size={18} aria-hidden="true"/></Link>
         </div>
       </div>
     </div>,
@@ -182,7 +182,7 @@ export function ServiceStrip() {
 export function ProductCard({ product, favorite, toggle, openQuick }: { product: StoreProduct; favorite: boolean; toggle: () => void; openQuick?: () => void }) {
   const { showFavorites, showQuickView, storefrontBrands } = useShop()
   const brand = storefrontBrands.find(item => item.id === product.brand_id && item.visible)
-  const link = '/produto/' + product.id
+  const link = productPath(product)
   const previousPrice = product.old_price
   return <article className="product-card" data-available={product.in_stock} data-reveal="scale" data-tilt>
     <div className="product-media">
@@ -203,12 +203,14 @@ export function ProductCard({ product, favorite, toggle, openQuick }: { product:
   </article>
 }
 
-export function Catalog({ products, favorites, toggle, openQuick, loading }: Props) {
+export function Catalog({ products, favorites, toggle, openQuick, loading, pageHeading = false }: Props & { pageHeading?: boolean }) {
   const shop = useShop()
   const location = useLocation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const selectedDepartment = departments.find(item => item.slug === params.get('setor'))
+  const pathnameDepartment = departments.find(item => '/' + item.slug === location.pathname)
+  const selectedDepartment = pathnameDepartment ?? departments.find(item => item.slug === params.get('setor'))
+  const Heading = pageHeading ? 'h1' : 'h2'
   const modality = shop.showModalities && selectedDepartment?.kind !== 'clothing' ? params.get('tipo') ?? '' : ''
   const department = selectedDepartment?.kind ?? (modality ? 'footwear' : undefined)
   const departmentProducts = useMemo(() => products.filter(p => !department || p.kind === department), [department, products])
@@ -230,10 +232,11 @@ export function Catalog({ products, favorites, toggle, openQuick, loading }: Pro
     const next = new URLSearchParams(params)
     if (!value) next.delete(key)
     else next.set(key, value)
-    if (key === 'setor') { next.delete('tipo'); next.delete('categoria') }
-    if (key === 'tipo' && value) next.set('setor', 'calcados')
+    if (key === 'setor') { next.delete('setor'); next.delete('tipo'); next.delete('categoria') }
     setPages(1)
-    navigate({ search: next.toString(), hash: location.hash }, { replace: true, preventScrollReset: true })
+    const pathname = key === 'setor' ? value ? '/' + value : '/' : location.pathname
+    navigate({ pathname, search: next.toString(), hash: key === 'setor' ? '#colecao' : location.hash },
+      { replace: pathname === location.pathname, preventScrollReset: true })
   }
 
   const shown = useMemo(() => {
@@ -249,7 +252,7 @@ export function Catalog({ products, favorites, toggle, openQuick, loading }: Pro
 
   return <section id="colecao" className="catalog page-width" tabIndex={-1} data-reveal-group>
     <div className="catalog-heading" data-reveal="rise">
-      <div>{shop.catalogEyebrow && <p className="eyebrow"><i/>{shop.catalogEyebrow}</p>}<h2>{shop.catalogTitle}<span>.</span></h2></div>
+      <div>{shop.catalogEyebrow && <p className="eyebrow"><i/>{shop.catalogEyebrow}</p>}<Heading>{pathnameDepartment?.label ?? shop.catalogTitle}<span>.</span></Heading></div>
       <div className="pills" aria-label="Departamento">
         <button type="button" aria-pressed={!department} onClick={() => update('setor', '')}>Tudo</button>
         {departments.map(({ slug, label, kind }) => <button key={slug} type="button" aria-pressed={department === kind}
@@ -278,7 +281,8 @@ export function Catalog({ products, favorites, toggle, openQuick, loading }: Pro
       <p>{department === 'clothing' && !departmentProducts.length ? 'Veja os calçados disponíveis na coleção.' : 'Experimente outro termo ou ajuste os filtros.'}</p>
       <button className="button secondary" onClick={() => {
         setMinimum(''); setMaximum(''); setPages(1)
-        navigate({ search: '', hash: location.hash }, { replace: true })
+        const showAll = department === 'clothing' && !departmentProducts.length
+        navigate({ pathname: showAll ? '/' : location.pathname, search: '', hash: '#colecao' }, { replace: !showAll })
       }}>{department === 'clothing' && !departmentProducts.length ? 'Ver catálogo completo' : 'Limpar filtros'}</button>
     </div>}
     {shown.length > limit && <div className="catalog-more"><button className="button secondary" onClick={() => setPages(n => n + 1)}>Ver mais produtos</button></div>}
@@ -295,7 +299,7 @@ export function CollectionLinks({ products }: { products: StoreProduct[] }) {
     heading: product.name.replace(/^Chuteira /, ''),
     subheading: product.images.length > 1 ? product.images.length + ' fotos · ' + brl(product.price) : brl(product.price),
     imgSrc: product.images[0],
-    href: '/produto/' + product.id,
+    href: productPath(product),
   }))}/>
 }
 

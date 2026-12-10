@@ -6,6 +6,8 @@ import { accents, instagramHandle, isInstagramHandle } from './shop'
 import type { ShopConfig, ShopSettings, StorefrontBrand } from './shop'
 import { payments } from './store'
 import type { Product } from './store'
+import { analyticsIdPattern, validShopLink } from './shop-pages-data'
+import type { ShopLink } from './shop-pages-data'
 
 type TextKey = { [K in keyof ShopSettings]: ShopSettings[K] extends string ? K : never }[keyof ShopSettings]
 type FlagKey = { [K in keyof ShopSettings]: ShopSettings[K] extends boolean ? K : never }[keyof ShopSettings]
@@ -117,6 +119,10 @@ export function AdminSettings({ config, area, products, busy, save }: {
     change('storefrontBrands', next)
   }
 
+  function editLink(index: number, patch: Partial<ShopLink>) {
+    change('shortLinks', draft.shortLinks.map((link, position) => position === index ? { ...link, ...patch } : link))
+  }
+
   function apply() {
     const digits = whatsapp.replace(/\D/g, '')
     const contact = digits.length === 10 || digits.length === 11 ? '55' + digits : digits
@@ -149,8 +155,21 @@ export function AdminSettings({ config, area, products, busy, save }: {
       setError('Preencha o nome de cada marca e confira os caminhos das imagens.')
       return
     }
+    if (draft.faq.some(({ question, answer }) => !question.trim() || !answer.trim())) {
+      setError('Preencha as cinco perguntas e respostas.')
+      return
+    }
+    const analyticsId = draft.analyticsId.trim().toUpperCase()
+    if (analyticsId && !analyticsIdPattern.test(analyticsId)) {
+      setError('Informe um ID válido do Google Analytics 4, começando com G-.')
+      return
+    }
+    if (draft.shortLinks.some(link => !validShopLink(link)) || new Set(draft.shortLinks.map(link => link.slug)).size !== draft.shortLinks.length) {
+      setError('Confira os links personalizados. Use endereços internos da loja e atalhos únicos com letras minúsculas, números ou hífen.')
+      return
+    }
     setError('')
-    save({ revision: config.revision, settings: { ...draft, footerInstagram: instagram }, whatsapp: contact })
+    save({ revision: config.revision, settings: { ...draft, footerInstagram: instagram, analyticsId }, whatsapp: contact })
   }
 
   return <form className="admin-settings" onSubmit={event => { event.preventDefault(); apply() }}>
@@ -222,6 +241,36 @@ export function AdminSettings({ config, area, products, busy, save }: {
           <MediaField label="Imagem da capa de roupas" path={draft.clothingHeroImage} change={value => change('clothingHeroImage', value)} reportUpload={reportUpload}/>
           <MediaField label="Imagem da capa de Natal" path={draft.christmasHeroImage} change={value => change('christmasHeroImage', value)} reportUpload={reportUpload}/>
         </div>
+      </fieldset>
+      <fieldset className="panel admin-settings-group">
+        <legend>Cases e perguntas frequentes</legend>
+        {flag('showCases', 'Mostrar cases na página inicial')}
+        <div className="form-grid">
+          {field(['caseTitle', 'Título dos cases', 65])}
+          {field(['faqTitle', 'Título da seção de perguntas', 65])}
+          {draft.faq.map(({ question, answer }, index) => <div key={index} className="wide form-grid">
+            <label>Pergunta {index + 1}<input value={question} maxLength={120} onChange={event =>
+              change('faq', draft.faq.map((item, i) => i === index ? { ...item, question: event.target.value } : item))}/></label>
+            <label>Resposta {index + 1}<textarea value={answer} rows={2} maxLength={380} onChange={event =>
+              change('faq', draft.faq.map((item, i) => i === index ? { ...item, answer: event.target.value } : item))}/></label>
+          </div>)}
+        </div>
+      </fieldset>
+      <fieldset className="panel admin-settings-group">
+        <legend>Links personalizados</legend>
+        <p>Use um atalho como /l/camisas para levar a uma página da própria loja.</p>
+        {draft.shortLinks.map((link, index) => <div key={index} className="form-grid shop-admin-link">
+          <label>Nome do link<input value={link.label} maxLength={52} onChange={event => editLink(index, { label: event.target.value })}/></label>
+          <label>Atalho após /l/<input value={link.slug} maxLength={48} placeholder="camisas" onChange={event => editLink(index, { slug: event.target.value })}/></label>
+          <label>Página de destino<input value={link.destination} maxLength={240} placeholder="/roupas#colecao" onChange={event => editLink(index, { destination: event.target.value })}/></label>
+          <button type="button" className="text-button" onClick={() => change('shortLinks', draft.shortLinks.filter((_, i) => i !== index))}>Remover link</button>
+        </div>)}
+        <button type="button" className="button secondary" disabled={draft.shortLinks.length >= 8} onClick={() => change('shortLinks', [...draft.shortLinks, { label: '', slug: '', destination: '' }])}>Adicionar link</button>
+      </fieldset>
+      <fieldset className="panel admin-settings-group">
+        <legend>Google Analytics</legend>
+        <div className="form-grid">{field(['analyticsId', 'ID de medição GA4 (opcional)', 22])}</div>
+        <p>Com o ID configurado, a loja pede autorização antes de iniciar a medição.</p>
       </fieldset>
       <fieldset className="panel admin-settings-group">
         <legend>Faixa de benefícios</legend>

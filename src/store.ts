@@ -32,7 +32,11 @@ export const payments = ['Pix', 'Dinheiro na entrega', 'Cartão', 'Cartão de cr
 export const lineKey = (line: Line) => line.id + ':' + JSON.stringify(line.size)
 export const orderNumber = (id: string) => 'LK-' + id.replaceAll('-', '').slice(0, 10).toUpperCase()
 export const catalogLink = '/#colecao'
-export const departmentLink = (slug: typeof departments[number]['slug']) => '/?setor=' + slug + '#colecao'
+export const departmentLink = (slug: typeof departments[number]['slug']) => '/' + slug + '#colecao'
+export function productPath({ id, name }: Pick<Product, 'id' | 'name'>) {
+  const slug = normalize(name).replace(/[^a-z0-9]+/g, '-').slice(0, 76).replace(/^-+|-+$/g, '') || 'detalhes'
+  return '/produto/' + encodeURIComponent(id) + '/' + slug
+}
 export const departmentLabel = (kind: ProductKind) => kind === 'clothing' ? 'Roupas' : 'Calçados'
 export const productSizes = (product: Pick<Product, 'kind' | 'sizes' | 'clothing_sizes'>): ProductSize[] => product.kind === 'clothing' ? product.clothing_sizes : product.sizes
 export const clothingSizePattern = /^[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])?$/
@@ -42,7 +46,7 @@ export const storePhoneLink = (receipt: Receipt, origin: string, delivery?: Deli
   if (!/^55\d{10,11}$/.test(receipt.phone)) return ''
   const items = receipt.items.flatMap(item => [
     item.quantity + '× ' + item.name + ' · ' + describeSize(item.size),
-    new URL('/produto/' + encodeURIComponent(item.id), origin).href,
+    new URL(productPath(item), origin).href,
   ])
   const message = ['Olá! Quero confirmar o pedido ' + orderNumber(receipt.id) + '.', '', ...items, '']
   if (delivery) {

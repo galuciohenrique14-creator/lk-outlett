@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Eye, Search, ShoppingBag } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
-import { brl, catalogLink, departmentLabel, normalize, productSizes, sizeText } from '@/store'
+import { brl, catalogLink, departmentLabel, normalize, productPath, productSizes, sizeText } from '@/store'
 import type { ProductSize, StoreProduct } from '@/store'
 import { Modal, ProductImage } from '@/ui'
 import { useShop } from '@/shop'
@@ -33,7 +33,7 @@ export function StoreSearch({ products, close }: { products: StoreProduct[]; clo
     <div className="shop-search-results">
       <p className="shop-search-count" aria-live="polite">{query.trim() ? filtered.length + (filtered.length === 1 ? ' resultado' : ' resultados') : 'Produtos em destaque'}</p>
       {results.length > 0 ? <ul>{results.map(product => <li key={product.id}>
-        <Link to={'/produto/' + product.id} onClick={close}>
+        <Link to={productPath(product)} onClick={close}>
           <ProductImage path={product.images[0]} name=""/><span>{product.name}</span><strong>{brl(product.price)}</strong>
         </Link>
       </li>)}</ul> : <p className="shop-search-none">Nenhum produto encontrado. Tente outro termo.</p>}
@@ -68,7 +68,7 @@ export function QuickView({ product, close, add, openCart }: {
           else setNotice('Confira a quantidade na sua sacola.')
         }}><ShoppingBag size={18}/> Adicionar à sacola</button>
         {notice && <p className="error" role="status">{notice}</p>}
-        <Link to={'/produto/' + product.id} className="text-button" onClick={close}>Ver produto e galeria</Link>
+        <Link to={productPath(product)} className="text-button" onClick={close}>Ver produto e galeria</Link>
       </div>
     </div>
   </Modal>
