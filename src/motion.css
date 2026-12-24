@@ -10,10 +10,12 @@
   animation: lk-reveal-enter var(--reveal-duration, 900ms) var(--reveal-ease) var(--reveal-delay, 0ms) backwards;
 }
 
+[data-reveal-direction="down"] { --reveal-sign: 1; }
+[data-reveal-direction="up"] { --reveal-sign: -1; }
 [data-revealing="1"] { --reveal-delay: 60ms; }
 [data-revealing="2"] { --reveal-delay: 120ms; }
 [data-revealing="3"] { --reveal-delay: 180ms; }
-[data-reveal="fade"] { --reveal-y: 0px; --reveal-duration: 760ms; }
+[data-reveal="fade"] { --reveal-y: 10px; --reveal-duration: 760ms; }
 [data-reveal="from-left"] { --reveal-x: -28px; --reveal-y: 17px; --reveal-duration: 940ms; }
 [data-reveal="from-right"] { --reveal-x: 28px; --reveal-y: 17px; --reveal-duration: 940ms; }
 [data-reveal="scale"] { --reveal-duration: 980ms; --reveal-card-scale: .92; }
@@ -29,12 +31,12 @@
 }
 
 @keyframes lk-reveal-enter {
-  from { opacity: 0; translate: var(--reveal-x, 0px) var(--reveal-y, var(--reveal-distance, 42px)); }
+  from { opacity: 0; translate: var(--reveal-x, 0px) calc(var(--reveal-sign, 1) * var(--reveal-y, var(--reveal-distance, 42px))); }
   to { opacity: 1; translate: none; }
 }
 
 @keyframes lk-reveal-product {
-  from { opacity: 0; transform: translateY(var(--reveal-distance, 54px)) scale(var(--reveal-card-scale)); }
+  from { opacity: 0; transform: translateY(calc(var(--reveal-sign, 1) * var(--reveal-distance, 54px))) scale(var(--reveal-card-scale)); }
   to { opacity: 1; transform: none; }
 }
 

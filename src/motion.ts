@@ -4,22 +4,31 @@ import { usePersistent } from './ui'
 const targetSelector = '[data-reveal]'
 const groupSelector = '[data-reveal-group]'
 const activeAttribute = 'data-revealing'
+const directionAttribute = 'data-reveal-direction'
 
-function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
+function watchReveals(root: HTMLElement) {
+  const seen = new WeakSet<Element>()
   const active = new Set<HTMLElement>()
   let pointerInput = false
+  let scrollY = Math.max(0, window.scrollY)
+  let direction: 'up' | 'down' = 'down'
+
+  function updateDirection() {
+    const next = Math.max(0, window.scrollY)
+    if (next !== scrollY) direction = next < scrollY ? 'up' : 'down'
+    scrollY = next
+  }
+
   const observer = new IntersectionObserver(entries => {
+    updateDirection()
     const stagger = new Map<Element, number>()
-    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) =>
-      a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left,
+    const order = direction === 'up' ? -1 : 1
+    const visible = entries.filter(entry => entry.isIntersecting && !seen.has(entry.target)).sort((a, b) =>
+      order * (a.boundingClientRect.top - b.boundingClientRect.top) || a.boundingClientRect.left - b.boundingClientRect.left,
     )
 
-    for (const { target, boundingClientRect, rootBounds } of visible) {
+    for (const { target } of visible) {
       if (!(target instanceof HTMLElement) || !root.contains(target) || target.closest('[inert]')) continue
-      // Initial anchor navigation can leave a tall section partly above the viewport.
-      // Animate the part that is entering and leave elements behind the header alone.
-      if (boundingClientRect.bottom <= (rootBounds?.top ?? 0)) continue
-      observer.unobserve(target)
       seen.add(target)
 
       if (target.matches(':focus-within')) continue
@@ -27,12 +36,24 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
       const index = group ? stagger.get(group) ?? 0 : 0
       if (group) stagger.set(group, index + 1)
       active.add(target)
+      target.setAttribute(directionAttribute, direction)
       target.setAttribute(activeAttribute, String(Math.min(index, 3)))
     }
-  }, { rootMargin: '-12px 0px -18px 0px', threshold: 0.01 })
+  }, { rootMargin: '-88px 0px -18px', threshold: 0.01 })
+
+  // Wait until the element is past its own animation distance before rearming it.
+  const resetObserver = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting || !(target instanceof HTMLElement)) continue
+      finish(target)
+      seen.delete(target)
+    }
+  }, { rootMargin: '64px 0px' })
 
   function finish(element: HTMLElement) {
-    if (active.delete(element)) element.removeAttribute(activeAttribute)
+    if (!active.delete(element)) return
+    element.removeAttribute(activeAttribute)
+    element.removeAttribute(directionAttribute)
   }
 
   function findTargets(node: Node, visit: (element: HTMLElement) => void) {
@@ -42,11 +63,14 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
   }
 
   function observe(element: HTMLElement) {
-    if (!seen.has(element) && !element.closest('[inert]')) observer.observe(element)
+    if (element.closest('[inert]')) return
+    observer.observe(element)
+    resetObserver.observe(element)
   }
 
   function unobserve(element: HTMLElement) {
     observer.unobserve(element)
+    resetObserver.unobserve(element)
     finish(element)
   }
 
@@ -89,15 +113,18 @@ function watchReveals(root: HTMLElement, seen: WeakSet<Element>) {
   root.addEventListener('keydown', onKeyboardInput, true)
   root.addEventListener('animationend', onAnimationEnd)
   root.addEventListener('animationcancel', onAnimationEnd)
+  window.addEventListener('scroll', updateDirection, { passive: true })
 
   return () => {
     observer.disconnect()
+    resetObserver.disconnect()
     mutations.disconnect()
     root.removeEventListener('focusin', finishKeyboardFocus)
     root.removeEventListener('pointerdown', onPointerInput, true)
     root.removeEventListener('keydown', onKeyboardInput, true)
     root.removeEventListener('animationend', onAnimationEnd)
     root.removeEventListener('animationcancel', onAnimationEnd)
+    window.removeEventListener('scroll', updateDirection)
     active.forEach(finish)
   }
 }
@@ -126,7 +153,7 @@ export function useScrollReveals(enabled: boolean) {
   useLayoutEffect(() => {
     const root = document.getElementById('root')
     if (!enabled || !root || !('IntersectionObserver' in window)) return
-    return watchReveals(root, new WeakSet<Element>())
+    return watchReveals(root)
   }, [enabled])
 }
 
