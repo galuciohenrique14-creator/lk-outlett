@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
 import { ArrowRight, Box, ChevronLeft, ChevronRight, CircleCheck, Heart, Pause, Play, Ruler, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { brl, clothingLineLink, clothingLineOf, clothingLines, departmentLink, departments, normalize, productPath, sizeText } from './store'
+import { brl, clothingLineOf, clothingLines, departmentLink, departments, normalize, productPath, sizeText } from './store'
 import { matchesProduct, QuickViewButton } from '@/components/ui/store-search'
 import type { StoreProduct } from './store'
 import { ProductImage } from './ui'
@@ -198,31 +198,6 @@ export function ServiceStrip() {
   </div>
 }
 
-const categoryPhotos = {
-  camisas: { path: '/media/catalogo/polo-canelada-gola-aberta.jpg', alt: 'Camisas polo caneladas em tons neutros' },
-  calcas: { path: '/media/categorias/calcas.webp', alt: 'Calças jeans azuis dobradas' },
-  bermudas: { path: '/media/catalogo/referencias/bermuda-casual-bege.webp', alt: 'Bermuda bege em uma composição de verão' },
-}
-
-export function ClothingCategories({ products, loading }: { products: StoreProduct[]; loading: boolean }) {
-  const clothes = products.filter(product => product.kind === 'clothing')
-  return <section className="page-width clothing-categories" aria-labelledby="clothing-categories-title" data-reveal-group>
-    <h2 id="clothing-categories-title" data-reveal="rise">Escolha sua categoria<span>.</span></h2>
-    <div className="clothing-category-grid">{clothingLines.map(({ slug, label }) => {
-      const items = clothes.filter(product => clothingLineOf(product) === slug)
-      const sample = items.find(product => product.in_stock && product.images[0]) ?? items.find(product => product.images[0])
-      const photo = sample ? { path: sample.images[0], alt: sample.name } : categoryPhotos[slug]
-      return <Link className="clothing-category" data-line={slug} to={clothingLineLink(slug)} key={slug} data-reveal="scale">
-        <div className="clothing-category-media"><img src={photo.path} alt={photo.alt} loading="lazy" decoding="async"/></div>
-        <div className="clothing-category-copy">
-          <div><h3>{label}</h3>{!loading && !items.length && <small>Sem peças publicadas</small>}</div>
-          <span aria-hidden="true"><ArrowRight size={21}/></span>
-        </div>
-      </Link>
-    })}</div>
-  </section>
-}
-
 export function ProductCard({ product, favorite, toggle, openQuick }: { product: StoreProduct; favorite: boolean; toggle: () => void; openQuick?: () => void }) {
   const { showFavorites, showQuickView, storefrontBrands } = useShop()
   const brand = storefrontBrands.find(item => item.id === product.brand_id && item.visible)
@@ -316,7 +291,7 @@ export function Catalog({ products, favorites, toggle, openQuick, loading, pageH
           onClick={() => update('setor', slug)}>{label}</button>)}
       </div>
     </div>
-    {department === 'clothing' && <div className="pills catalog-clothing-lines" aria-label="Tipos de roupa" data-reveal="rise">
+    {location.pathname !== '/' && department === 'clothing' && <div className="pills catalog-clothing-lines" aria-label="Tipos de roupa" data-reveal="rise">
       <button type="button" aria-pressed={!line} onClick={() => update('linha', '')}>Todas as roupas</button>
       {clothingLines.map(({ slug, label }) => <button type="button" key={slug} aria-pressed={line?.slug === slug}
         onClick={() => update('linha', slug)}>{label}</button>)}

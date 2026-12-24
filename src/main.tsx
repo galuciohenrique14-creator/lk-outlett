@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUp, Banknote, ChevronDown, Clock, CreditCard, External
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { Admin } from './admin'
-import { Campaign, Catalog, ClothingCategories, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
+import { Campaign, Catalog, CollectionLinks, ProductCard, ServiceStrip } from './catalog'
 import { Checkout } from './checkout'
 import { CartRows, ProductDetail } from './product'
 import { brl, catalogLink, clothingLineLink, clothingLines, departmentLink, departments, lineAvailable, lineKey, productColors, productSizes, storePhoneLink, supabase } from './store'
@@ -358,7 +358,7 @@ function App() {
     <Routes>
       <Route path="/" element={<main>{shop.showHero && <Campaign products={products} motionEnabled={motion.enabled}/>}{shop.showBenefits && <ServiceStrip/>}
         {catalogError && <p className="page-width inline-note" role="status">O catálogo atualizado está temporariamente indisponível.</p>}
-        <ClothingCategories products={products} loading={loading}/>{catalog(!shop.showHero)}<CollectionLinks products={products}/>
+        {catalog(!shop.showHero)}<CollectionLinks products={products}/>
         <Cases products={products}/><StorefrontContent whatsappReady={whatsappReady} motionEnabled={motion.enabled}/></main>}/>
       {[{ slug: 'colecao', label: 'Catálogo' }, ...departments].map(({ slug, label }) =>
         <Route key={slug} path={'/' + slug} element={<main>
